@@ -1,0 +1,41 @@
+import { pool } from '../config/db.js';
+
+export type PublicFacility = { category: string; status: string; description: string | null };
+export type PublicEvidence = {
+  category: string;
+  file_type: string;
+  url: string;
+  original_name: string | null;
+};
+
+export async function isApproved(schoolId: string): Promise<boolean> {
+  const result = await pool.query(
+    "SELECT 1 FROM schools WHERE id = $1 AND approval_status = 'approved'",
+    [schoolId],
+  );
+  return (result.rowCount ?? 0) > 0;
+}
+
+// Only facilities the school marked as public.
+export async function listPublicFacilities(schoolId: string): Promise<PublicFacility[]> {
+  const result = await pool.query<PublicFacility>(
+    `SELECT category, status, description
+     FROM school_facilities
+     WHERE school_id = $1 AND is_public = true
+     ORDER BY category`,
+    [schoolId],
+  );
+  return result.rows;
+}
+
+export async function listPublicEvidence(schoolId: string): Promise<PublicEvidence[]> {
+  const result = await pool.query<PublicEvidence>(
+    `SELECT f.category, e.file_type, e.storage_key AS url, e.original_name
+     FROM evidence_files e
+     JOIN school_facilities f ON f.id = e.facility_id
+     WHERE e.school_id = $1 AND f.is_public = true
+     ORDER BY e.created_at`,
+    [schoolId],
+  );
+  return result.rows;
+}

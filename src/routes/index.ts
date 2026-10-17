@@ -1,0 +1,42 @@
+import { Router } from 'express';
+import healthRoutes from './health.routes.js';
+import authRoutes from './auth.routes.js';
+import boardRoutes from './board.routes.js';
+import schoolRoutes from './school.routes.js';
+import studentRoutes from './student.routes.js';
+import childRoutes from './child.routes.js';
+import reviewRoutes from './review.routes.js';
+import facilityRoutes from './facility.routes.js';
+import feedbackRoutes from './feedback.routes.js';
+import reportRoutes from './report.routes.js';
+import rankingRoutes from './ranking.routes.js';
+import moderationRoutes from './moderation.routes.js';
+import safetyRoutes from './safety.routes.js';
+import evidenceRoutes from './evidence.routes.js';
+import profileRoutes from './profile.routes.js';
+import schoolApprovalRoutes from './school-approval.routes.js';
+import termRoutes from './term.routes.js';
+import historyRoutes from './history.routes.js';
+
+const router = Router();
+
+router.use('/health', healthRoutes);
+router.use('/auth', authRoutes);
+router.use('/boards', boardRoutes);
+router.use('/schools', schoolRoutes);
+router.use('/students', studentRoutes);
+router.use('/children', childRoutes);
+router.use('/reviews', reviewRoutes);
+router.use('/facilities', facilityRoutes);
+router.use('/feedback', feedbackRoutes);
+router.use('/reports', reportRoutes);
+router.use('/rankings', rankingRoutes);
+router.use('/moderation', moderationRoutes);
+router.use('/safety-reports', safetyRoutes);
+router.use('/evidence', evidenceRoutes);
+router.use('/profiles', profileRoutes);
+router.use('/school-approvals', schoolApprovalRoutes);
+router.use('/terms', termRoutes);
+router.use('/feedback-history', historyRoutes);
+
+export default router;
