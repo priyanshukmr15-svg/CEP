@@ -6,9 +6,13 @@ const academicYear = z
   .regex(/^\d{4}-\d{2}$/, 'Use the format 2026-27');
 
 export const createStudentProfileSchema = z.object({
-  schoolId: z.string().uuid(),
-  classLevel: z.number().int().min(7).max(12),
+  schoolId:        z.string().uuid(),
+  classLevel:      z.number().int().min(7).max(12),
+  section:         z.enum(['A', 'B', 'C', 'D', 'E']),
   academicYear,
+  dateOfBirth:     z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD'),
+  studentIdNumber: z.string().trim().min(1).max(50),
+  guardianName:    z.string().trim().min(2).max(100),
 });
 
 export const createChildSchema = z.object({

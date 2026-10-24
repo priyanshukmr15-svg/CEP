@@ -9,11 +9,19 @@ import { errorHandler } from './middlewares/errorHandler.js';
 
 const app = express();
 
-app.use(helmet()); // standard security headers
-app.use(cors({ origin: env.CORS_ORIGIN.split(',').map((o) => o.trim()) }));
+// Allow images served from /uploads to be loaded cross-origin by the frontend.
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
+}));
+
+const corsOptions = { origin: env.CORS_ORIGIN.split(',').map((o) => o.trim()) };
+app.use(cors(corsOptions));
 app.use(express.json({ limit: '100kb' }));
 
-// Slows down password guessing and mass sign-ups. Lower the limit for real use.
+// Serve uploaded files with CORS so the frontend can display them.
+app.use('/uploads', cors(corsOptions), express.static('uploads'));
+
+// Slow down brute-force login/registration attempts.
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 50,
@@ -23,6 +31,7 @@ const authLimiter = rateLimit({
 });
 app.use('/api/auth/login', authLimiter);
 app.use('/api/auth/register', authLimiter);
+app.use('/api/auth/register-student', authLimiter);
 app.use('/api/schools/register', authLimiter);
 
 app.use('/api', routes);

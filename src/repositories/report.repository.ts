@@ -6,6 +6,7 @@ export type RateRow = { category: string; positive: number; n: number };
 export type ResponseCounts = { total: number; students: number; parents: number };
 
 // Turns an answer into a number between 0 and 1: yes = 1, no = 0, rating 1..5 = 0..1.
+// N/A answers are excluded by the WHERE clause in every query that uses this expression.
 const POSITIVE = `CASE
   WHEN q.answer_type = 'yes_no' THEN (CASE WHEN a.answer_bool THEN 1.0 ELSE 0.0 END)
   WHEN q.answer_type = 'rating' THEN (a.answer_number - 1) / 4.0
@@ -23,12 +24,15 @@ export async function findSchoolInfo(schoolId: string): Promise<SchoolInfo | nul
 }
 
 export async function countResponses(schoolId: string, cycleId: string): Promise<ResponseCounts> {
+  // A submission counts only if the user gave at least one non-N/A answer.
   const result = await pool.query<ResponseCounts>(
-    `SELECT count(*)::int AS total,
-            (count(*) FILTER (WHERE audience = 'student'))::int AS students,
-            (count(*) FILTER (WHERE audience = 'parent'))::int AS parents
-     FROM feedback_submissions
-     WHERE school_id = $1 AND cycle_id = $2 AND status = 'submitted'`,
+    `SELECT count(DISTINCT fs.id)::int AS total,
+            (count(DISTINCT fs.id) FILTER (WHERE fs.audience = 'student'))::int AS students,
+            (count(DISTINCT fs.id) FILTER (WHERE fs.audience = 'parent'))::int AS parents
+     FROM feedback_submissions fs
+     JOIN feedback_answers a ON a.submission_id = fs.id
+     WHERE fs.school_id = $1 AND fs.cycle_id = $2 AND fs.status = 'submitted'
+       AND a.is_not_applicable = false`,
     [schoolId, cycleId],
   );
   return result.rows[0] ?? { total: 0, students: 0, parents: 0 };
@@ -53,6 +57,7 @@ export async function positiveRates(
        AND fs.status = 'submitted'
        AND q.answer_type IN ('yes_no', 'rating')
        AND q.${by} IS NOT NULL
+       AND a.is_not_applicable = false
      GROUP BY q.${by}`,
     [schoolId, cycleId],
   );

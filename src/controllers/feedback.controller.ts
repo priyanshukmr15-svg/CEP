@@ -1,7 +1,8 @@
 import type { Request, Response } from 'express';
-import { submitFeedbackSchema } from '../validators/feedback.validators.js';
+import { submitFeedbackSchema, schoolSummaryQuerySchema } from '../validators/feedback.validators.js';
 import * as feedbackService from '../services/feedback.service.js';
 import { requireUser } from '../utils/requireUser.js';
+import { AppError } from '../utils/AppError.js';
 
 export async function getCycle(req: Request, res: Response) {
   const cycle = await feedbackService.getActiveCycle();
@@ -19,4 +20,18 @@ export async function submit(req: Request, res: Response) {
   const input = submitFeedbackSchema.parse(req.body);
   const result = await feedbackService.submit(user, input);
   res.status(201).json({ status: 'success', data: result });
+}
+
+export async function uploadAttachment(req: Request, res: Response) {
+  const user = requireUser(req);
+  if (!req.file) throw new AppError(400, 'No photo provided. Use field name "photo".');
+  const result = await feedbackService.uploadAttachment(user, req.file);
+  res.status(201).json({ status: 'success', data: result });
+}
+
+export async function schoolSummary(req: Request, res: Response) {
+  const user = requireUser(req);
+  const { childId } = schoolSummaryQuerySchema.parse(req.query);
+  const result = await feedbackService.getSchoolSummary(user, childId);
+  res.json({ status: 'success', data: result });
 }

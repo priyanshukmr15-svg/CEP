@@ -20,9 +20,15 @@ export const commentParamsSchema = z.object({
   questionId: z.string().uuid(),
 });
 
-export const commentDecisionSchema = z.object({
-  decision: z.enum(['approved', 'rejected']),
-});
+export const commentDecisionSchema = z
+  .object({
+    decision: z.enum(['approved', 'rejected']),
+    reason: z.string().trim().min(3).max(200).optional(),
+  })
+  .refine((d) => d.decision !== 'rejected' || d.reason, {
+    message: 'A reason is required when rejecting a comment',
+    path: ['reason'],
+  });
 
 export const addEvidenceSchema = z.object({
   category: z.enum(facilityCategories),

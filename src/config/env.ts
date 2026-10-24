@@ -12,6 +12,7 @@ const envSchema = z.object({
   JWT_ACCESS_EXPIRES_SECONDS: z.coerce.number().default(28800), // 8 hours (refresh tokens are Future Scope)
   // Address(es) of the React app allowed to call this API, separated by commas.
   CORS_ORIGIN: z.string().default('http://localhost:5173'),
+  PUBLIC_BASE_URL: z.string().default('http://localhost:4000')
 });
 
 export const env = envSchema.parse(process.env);

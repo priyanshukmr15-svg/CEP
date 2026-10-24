@@ -9,7 +9,13 @@ export async function createProfile(userId: string, input: CreateStudentProfileI
       userId,
       schoolId: input.schoolId,
       classLevel: input.classLevel,
+      section: input.section,
       academicYear: input.academicYear,
+      dateOfBirth: input.dateOfBirth,
+      studentIdNumber: input.studentIdNumber,
+      guardianName: input.guardianName,
+      photoUrl: null,
+      idCardUrl: null,
     });
 
     if (!profile) {
@@ -19,6 +25,7 @@ export async function createProfile(userId: string, input: CreateStudentProfileI
     return {
       schoolId: profile.school_id,
       classLevel: profile.class_level,
+      section: profile.section,
       academicYear: profile.academic_year,
       status: profile.approval_status,
     };
@@ -37,8 +44,22 @@ export async function getMyProfile(userId: string) {
   return {
     school: profile.school_name,
     classLevel: profile.class_level,
+    section: profile.section,
     academicYear: profile.academic_year,
+    dateOfBirth: profile.date_of_birth,
+    studentIdNumber: profile.student_id_number,
+    guardianName: profile.guardian_name,
+    photoUrl: profile.photo_url,
+    idCardUrl: profile.id_card_url,
     status: profile.approval_status,
     rejectionReason: profile.rejection_reason,
   };
+}
+
+export async function updateFileUrls(
+  userId: string,
+  photoUrl: string | null | undefined,
+  idCardUrl: string | null | undefined,
+): Promise<void> {
+  await studentRepository.updateFileUrls(userId, { photoUrl, idCardUrl });
 }

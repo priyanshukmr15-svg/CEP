@@ -20,12 +20,41 @@ export async function decide(
   submissionId: string,
   questionId: string,
   decision: 'approved' | 'rejected',
+  reason: string | null,
 ) {
   const boardId = await getBoardIdForAdmin(adminId);
-  const updated = await moderationRepository.decide({ submissionId, questionId, boardId, decision });
+  const updated = await moderationRepository.decide({
+    submissionId,
+    questionId,
+    boardId,
+    decision,
+    reason: decision === 'rejected' ? reason : null,
+  });
   if (!updated) {
     throw new AppError(404, 'Comment not found, already reviewed, or not under your board');
   }
+
+  // Notify submitter when their comment is rejected.
+  if (decision === 'rejected') {
+    try {
+      const submitterId = await moderationRepository.findSubmitterIdForAnswer(submissionId, questionId);
+      if (submitterId) {
+        const { sendNotification } = await import('./notification.service.js');
+        await sendNotification({
+          userId: submitterId,
+          type: 'moderation',
+          title: 'Your comment was not approved',
+          message: reason
+            ? `Reason: ${reason}`
+            : 'Your free-text comment was reviewed and not approved for display.',
+          linkUrl: `/member/history`,
+        });
+      }
+    } catch {
+      // Non-fatal: notification failure must never break moderation.
+    }
+  }
+
   return { submissionId, questionId, decision };
 }
 

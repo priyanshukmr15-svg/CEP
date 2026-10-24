@@ -9,5 +9,6 @@ router.use(authenticate, authorize('student'));
 
 router.post('/profile', studentController.createProfile);
 router.get('/me', studentController.getMyProfile);
+router.patch('/profile/files', studentController.updateFileUrls);
 
 export default router;

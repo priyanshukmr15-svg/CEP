@@ -12,8 +12,14 @@ export async function pendingComments(req: Request, res: Response) {
 export async function decideComment(req: Request, res: Response) {
   const user = requireUser(req);
   const { submissionId, questionId } = commentParamsSchema.parse(req.params);
-  const { decision } = commentDecisionSchema.parse(req.body);
-  const result = await moderationService.decide(user.id, submissionId, questionId, decision);
+  const { decision, reason } = commentDecisionSchema.parse(req.body);
+  const result = await moderationService.decide(
+    user.id,
+    submissionId,
+    questionId,
+    decision,
+    reason ?? null,
+  );
   res.json({ status: 'success', data: result });
 }
 

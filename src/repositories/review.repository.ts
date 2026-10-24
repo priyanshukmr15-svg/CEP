@@ -7,7 +7,13 @@ export type ReviewItem = {
   id: string;
   full_name: string;
   class_level: number;
+  section: string | null;
   academic_year: string;
+  date_of_birth: string | null;
+  student_id_number: string | null;
+  guardian_name: string | null;
+  photo_url: string | null;
+  id_card_url: string | null;
   approval_status: string;
   rejection_reason: string | null;
   created_at: Date;
@@ -34,14 +40,25 @@ export async function findBoardAdminScope(userId: string): Promise<ReviewScope |
 
 export async function listStudents(scope: ReviewScope, status: string): Promise<ReviewItem[]> {
   const result = await pool.query<ReviewItem>(
-    `SELECT sp.user_id AS id, u.full_name, sp.class_level, sp.academic_year,
-            sp.approval_status, sp.rejection_reason, sp.created_at,
-            s.name AS school_name
+    `SELECT sp.user_id          AS id,
+            u.full_name,
+            sp.class_level,
+            sp.section,
+            sp.academic_year,
+            sp.date_of_birth::text  AS date_of_birth,
+            sp.student_id_number,
+            sp.guardian_name,
+            sp.photo_url,
+            sp.id_card_url,
+            sp.approval_status,
+            sp.rejection_reason,
+            sp.created_at,
+            s.name              AS school_name
      FROM student_profiles sp
      JOIN users u ON u.id = sp.user_id
      JOIN schools s ON s.id = sp.school_id
      WHERE ($1::uuid IS NULL OR sp.school_id = $1::uuid)
-       AND ($2::uuid IS NULL OR s.board_id = $2::uuid)
+       AND ($2::uuid IS NULL OR s.board_id   = $2::uuid)
        AND sp.approval_status = $3::text
      ORDER BY sp.created_at
      LIMIT 100`,

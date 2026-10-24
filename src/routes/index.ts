@@ -17,6 +17,10 @@ import profileRoutes from './profile.routes.js';
 import schoolApprovalRoutes from './school-approval.routes.js';
 import termRoutes from './term.routes.js';
 import historyRoutes from './history.routes.js';
+import auditRoutes from './audit.routes.js';
+import notificationRoutes from './notification.routes.js';
+import uploadRoutes from './upload.routes.js';
+import otpRoutes from './otp.routes.js';
 
 const router = Router();
 
@@ -38,5 +42,9 @@ router.use('/profiles', profileRoutes);
 router.use('/school-approvals', schoolApprovalRoutes);
 router.use('/terms', termRoutes);
 router.use('/feedback-history', historyRoutes);
+router.use('/audit-logs', auditRoutes);
+router.use('/notifications', notificationRoutes);
+router.use('/upload', uploadRoutes);
+router.use('/otp', otpRoutes);
 
 export default router;

@@ -22,14 +22,20 @@ async function getScope(reviewer: Reviewer): Promise<ReviewScope> {
 
 function toItem(r: ReviewItem) {
   return {
-    id: r.id,
-    fullName: r.full_name,
-    classLevel: r.class_level,
-    academicYear: r.academic_year,
-    status: r.approval_status,
+    id:              r.id,
+    fullName:        r.full_name,
+    classLevel:      r.class_level,
+    section:         r.section         ?? null,
+    academicYear:    r.academic_year,
+    dateOfBirth:     r.date_of_birth   ?? null,
+    studentIdNumber: r.student_id_number ?? null,
+    guardianName:    r.guardian_name   ?? null,
+    photoUrl:        r.photo_url       ?? null,
+    idCardUrl:       r.id_card_url     ?? null,
+    status:          r.approval_status,
     rejectionReason: r.rejection_reason,
-    school: r.school_name,
-    submittedAt: r.created_at,
+    school:          r.school_name,
+    submittedAt:     r.created_at,
   };
 }
 

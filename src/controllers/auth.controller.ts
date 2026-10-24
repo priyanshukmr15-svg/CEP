@@ -1,11 +1,17 @@
 import type { Request, Response } from 'express';
-import { loginSchema, registerSchema } from '../validators/auth.validators.js';
-import * as authService from '../services/auth.services.js';
+import { loginSchema, registerSchema, registerStudentSchema } from '../validators/auth.validators.js';
+import * as authService from "../services/auth.service.js"
 import { AppError } from '../utils/AppError.js';
 
 export async function register(req: Request, res: Response) {
   const input = registerSchema.parse(req.body);
   const result = await authService.register(input);
+  res.status(201).json({ status: 'success', data: result });
+}
+
+export async function registerStudent(req: Request, res: Response) {
+  const input = registerStudentSchema.parse(req.body);
+  const result = await authService.registerStudent(input);
   res.status(201).json({ status: 'success', data: result });
 }
 

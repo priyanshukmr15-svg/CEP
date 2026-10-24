@@ -67,8 +67,13 @@ CREATE TABLE student_profiles (
   user_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   school_id UUID NOT NULL REFERENCES schools(id),
   class_level SMALLINT NOT NULL CHECK (class_level BETWEEN 7 AND 12),
+  section TEXT NOT NULL CHECK (section IN ('A','B','C','D','E')),
   academic_year TEXT NOT NULL,
+  date_of_birth DATE NOT NULL,
+  student_id_number TEXT NOT NULL,
+  guardian_name TEXT NOT NULL,
   photo_url TEXT,
+  id_card_url TEXT,
   approval_status TEXT NOT NULL DEFAULT 'pending'
     CHECK (approval_status IN ('pending', 'approved', 'rejected')),
   reviewed_by UUID REFERENCES users(id),

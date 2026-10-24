@@ -7,6 +7,7 @@ const router = Router();
 
 router.use(authenticate, authorize('student', 'parent'));
 
+router.get('/compare', historyController.compareTerms);
 router.get('/', historyController.listHistory);
 router.get('/:id', historyController.getSubmission);
 
