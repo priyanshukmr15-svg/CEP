@@ -52,3 +52,11 @@ export async function findById(id: string): Promise<UserRow | null> {
   const result = await pool.query<UserRow>('SELECT * FROM users WHERE id = $1', [id]);
   return result.rows[0] ?? null;
 }
+
+export async function markVerified(id: string): Promise<void> {
+  await pool.query('UPDATE users SET is_verified = true WHERE id = $1', [id]);
+}
+
+export async function updatePassword(id: string, passwordHash: string): Promise<void> {
+  await pool.query('UPDATE users SET password_hash = $2 WHERE id = $1', [id, passwordHash]);
+}

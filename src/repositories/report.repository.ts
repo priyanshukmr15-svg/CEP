@@ -68,7 +68,7 @@ export async function listClaims(schoolId: string): Promise<ClaimRow[]> {
   const result = await pool.query<ClaimRow>(
     `SELECT category, status, description
      FROM school_facilities
-     WHERE school_id = $1
+     WHERE school_id = $1 AND category IS NOT NULL
      ORDER BY category`,
     [schoolId],
   );

@@ -124,15 +124,24 @@ CREATE TABLE refresh_tokens (
 CREATE TABLE school_facilities (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   school_id UUID NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
-  category facility_category NOT NULL,
+  category facility_category,
+  custom_name TEXT,
   status TEXT NOT NULL CHECK (status IN ('available', 'not_available', 'under_repair')),
   description TEXT,
   is_public BOOLEAN NOT NULL DEFAULT true,
   claimed_on DATE NOT NULL DEFAULT CURRENT_DATE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  UNIQUE (school_id, category)
+  UNIQUE (school_id, category),
+  CHECK (
+    (category IS NOT NULL AND custom_name IS NULL)
+    OR (category IS NULL AND custom_name IS NOT NULL)
+  ),
+  CHECK (custom_name IS NULL OR length(btrim(custom_name)) BETWEEN 1 AND 100)
 );
+
+CREATE UNIQUE INDEX school_facilities_school_name_key
+  ON school_facilities (school_id, lower(btrim(COALESCE(custom_name, category::text))));
 
 CREATE TABLE school_upgrades (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

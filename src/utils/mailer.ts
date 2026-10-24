@@ -5,7 +5,7 @@ const transporter = nodemailer.createTransport({
   host: env.SMTP_HOST,
   port: env.SMTP_PORT,
   secure: env.SMTP_PORT === 465,
-  auth: { user: env.SMTP_USER, pass: env.SMTP_PASS },
+  ...(env.SMTP_USER ? { auth: { user: env.SMTP_USER, pass: env.SMTP_PASS } } : {}),
 });
 
 export async function sendOtpEmail(to: string, otp: string, purpose: string): Promise<void> {
@@ -27,4 +27,3 @@ export async function sendOtpEmail(to: string, otp: string, purpose: string): Pr
     html: `<p>Your one-time code is: <strong>${otp}</strong></p><p>It expires in 10 minutes. Do not share it with anyone.</p>`,
   });
 }
-

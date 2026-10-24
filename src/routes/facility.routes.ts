@@ -7,6 +7,9 @@ const router = Router();
 
 router.use(authenticate, authorize('school_admin'));
 
+router.post('/custom', facilityController.createCustomFacility);
+router.patch('/custom/:facilityId', facilityController.updateCustomFacility);
+router.delete('/custom/:facilityId', facilityController.deleteCustomFacility);
 router.put('/', facilityController.saveFacility);
 router.get('/', facilityController.listFacilities);
 

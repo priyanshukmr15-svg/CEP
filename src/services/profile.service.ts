@@ -31,15 +31,18 @@ export async function getPublicProfile(schoolId: string) {
     categories: report.categories,
     claimAccuracy: report.claimAccuracy,
     facilities: facilities.map((f) => {
-      const claim = claimByCategory.get(f.category);
+      const claim = f.category === null ? undefined : claimByCategory.get(f.category);
       return {
+        id: f.id,
         category: f.category,
+        name: f.custom_name ?? f.category,
+        isCustom: f.custom_name !== null,
         status: f.status,
         description: f.description,
         verification: claim?.status ?? null,
         supportPercent: claim?.supportPercent ?? null,
         evidence: evidence
-          .filter((e) => e.category === f.category)
+          .filter((e) => e.facility_id === f.id)
           .map((e) => ({ type: e.file_type, url: e.url, name: e.original_name })),
       };
     }),
