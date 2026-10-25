@@ -1,0 +1,147 @@
+MOCK ADDITIONS for src/api/mock.ts (3 steps)
+
+STEP 1. In the `import type { ... } from '../types/api'` list at the top, add:  SafetyReportDetail
+
+STEP 2. Paste this block just ABOVE the line `// ---- Public endpoint handler ---` :
+
+// ---- Issue flow (slice 1) ---------------------------------------------------
+type MockIssue = SafetyReportDetail & { reporterId: string; schoolId: string };
+
+const SCHOOL_OF_ADMIN: Record<string, string> = {
+  'u-green': 's-green',
+  'u-city': 's-city',
+  'u-river': 's-riverside',
+};
+const MOCK_PROOF_FILES: Record<string, File> = {};
+const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
+const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString();
+
+const ISSUES: MockIssue[] = [
+  {
+    id: 'i-1', school: 'Green Valley Public School', category: 'facility',
+    description: 'The tap in washroom 2 on the first floor has been broken for weeks.',
+    status: 'open', createdAt: daysAgo(2), overdue: false, routedTo: 'school', dueAt: inDays(5), proof: null,
+    timeline: [{ type: 'reported', actorRole: 'student', note: null, createdAt: daysAgo(2) }],
+    reporterId: 'u-stu1', schoolId: 's-green',
+  },
+  {
+    id: 'i-2', school: 'Green Valley Public School', category: 'facility',
+    description: 'Two tube lights in the library are not working, so it is too dark to read.',
+    status: 'open', createdAt: daysAgo(9), overdue: false, routedTo: 'school', dueAt: daysAgo(2), proof: null,
+    timeline: [{ type: 'reported', actorRole: 'student', note: null, createdAt: daysAgo(9) }],
+    reporterId: 'u-stu1', schoolId: 's-green',
+  },
+  {
+    id: 'i-3', school: 'Green Valley Public School', category: 'other',
+    description: 'The water cooler near the playground is not working.',
+    status: 'proof_submitted', createdAt: daysAgo(5), overdue: false, routedTo: 'school', dueAt: inDays(2),
+    proof: {
+      note: 'The filter and tap were replaced on Monday. The cooler works again.',
+      submittedAt: daysAgo(1),
+      files: [{ id: 'f-demo', name: 'water-cooler-after.txt', mimeType: 'text/plain' }],
+    },
+    timeline: [
+      { type: 'reported', actorRole: 'student', note: null, createdAt: daysAgo(5) },
+      { type: 'acknowledged', actorRole: 'school_admin', note: null, createdAt: daysAgo(4) },
+      { type: 'proof_submitted', actorRole: 'school_admin', note: 'The filter and tap were replaced on Monday. The cooler works again.', createdAt: daysAgo(1) },
+    ],
+    reporterId: 'u-stu1', schoolId: 's-green',
+  },
+];
+
+function addIssueEvent(issue: MockIssue, type: string, actorRole: MockIssue['timeline'][number]['actorRole'], note: string | null) {
+  issue.timeline.push({ type, actorRole, note, createdAt: new Date().toISOString() });
+}
+
+function issuePublic(issue: MockIssue, withTimeline: boolean): SafetyReportDetail {
+  const open = issue.status === 'open' || issue.status === 'in_review' || issue.status === 'reopened';
+  const copy: Partial<MockIssue> = { ...issue, overdue: open && Date.parse(issue.dueAt ?? '') < Date.now() };
+  delete copy.reporterId;
+  delete copy.schoolId;
+  if (!withTimeline) copy.timeline = [];
+  return copy as SafetyReportDetail;
+}
+
+export function mockProofBlob(id: string): Blob {
+  const file = MOCK_PROOF_FILES[id];
+  return file ?? new Blob(['Demo proof file (mock mode).'], { type: 'text/plain' });
+}
+
+STEP 3. Inside `mockFetch`, paste this block just ABOVE the line `// SAFETY REPORTS` (it must come BEFORE the old safety handlers):
+
+  // ISSUE FLOW (slice 1)
+  if (clean === '/safety-reports' && method === 'POST') {
+    if (!me) fail(401, 'Not logged in');
+    const { category, description } = body as { category: SafetyCategory; description: string };
+    if ((description ?? '').trim().length < 10) fail(400, 'Description must be at least 10 characters');
+    const routedTo = category === 'safety' || category === 'bullying' ? 'board' : 'school';
+    const issue: MockIssue = {
+      id: `i-${Date.now()}`, school: 'Green Valley Public School', category, description: description.trim(),
+      status: 'open', createdAt: new Date().toISOString(), overdue: false, routedTo, dueAt: inDays(7), proof: null,
+      timeline: [{ type: 'reported', actorRole: me.role === 'parent' ? 'parent' : 'student', note: null, createdAt: new Date().toISOString() }],
+      reporterId: me.id, schoolId: 's-green',
+    };
+    ISSUES.unshift(issue);
+    return delay(ok({ report: { id: issue.id, status: 'open', routedTo } }) as T);
+  }
+  if (clean === '/safety-reports/mine' && method === 'GET') {
+    if (!me) fail(401, 'Not logged in');
+    return delay(ok({ reports: ISSUES.filter((i) => i.reporterId === me.id).map((i) => issuePublic(i, false)) }) as T);
+  }
+  if (clean === '/safety-reports/school' && method === 'GET') {
+    const schoolId = me ? SCHOOL_OF_ADMIN[me.id] : undefined;
+    if (me?.role !== 'school_admin' || !schoolId) fail(403, 'School admin only');
+    const status = query.get('status') ?? 'open';
+    const list = ISSUES.filter((i) => i.schoolId === schoolId && i.routedTo === 'school' && i.status === status);
+    return delay(ok({ reports: list.map((i) => issuePublic(i, false)) }) as T);
+  }
+  const issueRoute = clean.match(/^\/safety-reports\/(mine|school)\/([^/]+)(?:\/(confirm|acknowledge|resolve))?$/);
+  if (issueRoute) {
+    if (!me) fail(401, 'Not logged in');
+    const side = issueRoute[1];
+    const issue = ISSUES.find((i) => i.id === issueRoute[2]);
+    const action = issueRoute[3];
+    const mySchool = SCHOOL_OF_ADMIN[me.id];
+    const allowed = side === 'mine' ? issue?.reporterId === me.id : !!issue && issue.schoolId === mySchool && issue.routedTo === 'school';
+    if (!issue || !allowed) fail(404, 'Report not found');
+
+    if (!action && method === 'GET') return delay(ok({ report: issuePublic(issue, true) }) as T);
+
+    if (action === 'acknowledge' && method === 'POST') {
+      if (issue.status !== 'open' && issue.status !== 'reopened') fail(409, 'This issue is not waiting for a response');
+      issue.status = 'in_review';
+      addIssueEvent(issue, 'acknowledged', 'school_admin', null);
+      return delay(ok({ id: issue.id, status: issue.status }) as T);
+    }
+
+    if (action === 'resolve' && method === 'POST') {
+      if (issue.status !== 'open' && issue.status !== 'in_review' && issue.status !== 'reopened') {
+        fail(409, 'This issue cannot be resolved in its current state');
+      }
+      const form = options.body as unknown as FormData;
+      const note = String(form.get('note') ?? '').trim();
+      const files = form.getAll('proof').filter((f): f is File => f instanceof File);
+      if (note.length < 10) fail(400, 'Describe what was done (at least 10 characters)');
+      if (files.length === 0) fail(400, 'Attach at least one proof file (photo, PDF or video)');
+      const stored = files.map((f, n) => {
+        const id = `f-${Date.now()}-${n}`;
+        MOCK_PROOF_FILES[id] = f;
+        return { id, name: f.name, mimeType: f.type || 'application/octet-stream' };
+      });
+      issue.status = 'proof_submitted';
+      issue.proof = { note, submittedAt: new Date().toISOString(), files: stored };
+      addIssueEvent(issue, 'proof_submitted', 'school_admin', note);
+      return delay(ok({ id: issue.id, status: issue.status }) as T);
+    }
+
+    if (action === 'confirm' && method === 'POST') {
+      if (issue.status !== 'proof_submitted') fail(409, 'There is no proof waiting for your confirmation on this report');
+      const { fixed, note } = body as { fixed: boolean; note?: string };
+      if (!fixed && (note ?? '').trim().length < 5) fail(400, 'Tell us what is still wrong (at least 5 characters)');
+      issue.status = fixed ? 'resolved' : 'reopened';
+      addIssueEvent(issue, fixed ? 'confirmed_fixed' : 'reopened', me.role === 'parent' ? 'parent' : 'student', fixed ? null : (note ?? '').trim());
+      return delay(ok({ id: issue.id, status: issue.status }) as T);
+    }
+  }
+
+Mock demo accounts: student1_1@demo.example / green.admin@example.com  (password: password123)

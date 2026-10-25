@@ -8,7 +8,7 @@ export const createSafetyReportSchema = z.object({
 });
 
 export const safetyStatusQuerySchema = z.object({
-  status: z.enum(['open', 'in_review', 'resolved', 'dismissed']).default('open'),
+  status: z.enum(['open', 'in_review', 'proof_submitted', 'reopened', 'resolved', 'dismissed']).default('open'),
 });
 
 export const updateSafetyReportSchema = z.object({
