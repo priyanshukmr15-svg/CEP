@@ -4,6 +4,7 @@ import * as safetyRepository from '../repositories/safety.repository.js';
 import type { ProofRow, SafetyRow } from '../repositories/safety.repository.js';
 import type { UserRole } from '../repositories/user.repository.js';
 import { AppError } from '../utils/AppError.js';
+import { auditLog } from '../utils/auditLog.js';
 import { hasValidSignature, maxSizeFor, PROOF_DIR } from '../utils/issueFiles.js';
 import type { UploadedFile } from '../utils/issueFiles.js';
 import type { CreateSafetyReportInput } from '../validators/extras.validators.js';
@@ -34,6 +35,10 @@ function toReport(r: SafetyRow, proof: ProofInfo | null) {
     routedTo: r.routed_to,
     dueAt: r.due_at,
     proof,
+    boardAsked: Boolean(r.board_asked),
+    reopenNote: r.reopen_note ?? null,
+    reopenCount: r.reopen_count ?? 0,
+    reporterSharedDetails: Boolean(r.share_details_with_board),
   };
 }
 
@@ -148,13 +153,20 @@ export async function myDetail(userId: string, id: string) {
   return toDetail(row);
 }
 
-export async function confirmFix(user: Actor, id: string, fixed: boolean, note: string | null) {
+export async function confirmFix(
+  user: Actor,
+  id: string,
+  fixed: boolean,
+  note: string | null,
+  shareDetails?: boolean,
+) {
   const result = await safetyRepository.confirmFix({
     reportId: id,
     reporterId: user.id,
     fixed,
     note,
     actorRole: reporterRole(user),
+    shareDetails: fixed ? false : shareDetails ?? false,
   });
   if (!result) throw new AppError(409, 'There is no proof waiting for your confirmation on this report');
 
@@ -165,6 +177,14 @@ export async function confirmFix(user: Actor, id: string, fixed: boolean, note: 
       title: 'Issue reopened',
       message: 'The reporter says the issue is not fixed. The board has been alerted.',
       linkUrl: '/school/issues',
+    });
+
+    const boardAdminIds = await safetyRepository.listBoardAdminIdsForSchool(result.schoolId);
+    await notifyMany(boardAdminIds, {
+      type: 'issue_reopened_board',
+      title: 'Issue reopened',
+      message: 'A safety report has been reopened by the reporter.',
+      linkUrl: '/board/safety',
     });
   }
   return { id, status: fixed ? 'resolved' : 'reopened' };
@@ -244,6 +264,40 @@ export async function resolveWithProof(adminId: string, id: string, note: string
 export async function listForBoard(adminId: string, status: string) {
   const boardId = await getBoardIdForAdmin(adminId);
   return toReports(await safetyRepository.listForBoard(boardId, status));
+}
+
+export async function boardDetail(adminId: string, id: string) {
+  const boardId = await getBoardIdForAdmin(adminId);
+  const row = await safetyRepository.findForBoard(boardId, id);
+  if (!row) throw new AppError(404, 'Report not found under your board');
+  return toDetail(row);
+}
+
+export async function revealReporter(adminId: string, id: string) {
+  const boardId = await getBoardIdForAdmin(adminId);
+  const row = await safetyRepository.revealReporter(id, boardId);
+  if (!row) throw new AppError(404, 'Report not found under your board');
+  if (!row.share_details_with_board) {
+    throw new AppError(403, 'Reporter has not shared their details');
+  }
+
+  auditLog({
+    actorId: adminId,
+    action: 'reporter details viewed',
+    entityType: 'safety_report',
+    entityId: id,
+  });
+
+  return {
+    fullName: row.full_name,
+    role: row.role,
+    classLevel: row.class_level,
+    section: row.section,
+    guardianName: row.guardian_name,
+    email: row.email,
+    phone: row.phone,
+    school: row.school_name,
+  };
 }
 
 export async function updateStatus(adminId: string, id: string, status: string) {

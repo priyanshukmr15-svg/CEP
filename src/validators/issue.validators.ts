@@ -17,6 +17,7 @@ export const confirmFixSchema = z
   .object({
     fixed: z.boolean(),
     note: z.string().trim().min(5).max(300).optional(),
+    shareDetails: z.boolean().optional(),
   })
   .refine((d) => d.fixed || Boolean(d.note), {
     message: 'Tell us what is still wrong (at least 5 characters)',

@@ -10,6 +10,10 @@ export type SafetyRow = {
   overdue: boolean;
   routed_to: string;
   due_at: Date;
+  share_details_with_board?: boolean;
+  board_asked?: boolean;
+  reopen_note?: string | null;
+  reopen_count?: number;
 };
 
 export type EventRow = { type: string; actor_role: string; note: string | null; created_at: Date };
@@ -37,10 +41,12 @@ export type AttachmentAccessRow = {
 
 // "overdue" = still unresolved after the 7 day deadline (due_at).
 const OVERDUE = `(r.status IN ('open', 'in_review', 'reopened') AND r.due_at < now())`;
+const BOARD_ASKED = `EXISTS (SELECT 1 FROM board_questions bq WHERE bq.report_id = r.id)`;
 
 // The reporter's identity is deliberately NEVER selected here.
 const COLUMNS = `r.id, s.name AS school_name, r.category, r.description, r.status, r.created_at,
-                 r.routed_to, r.due_at, ${OVERDUE} AS overdue`;
+                 r.routed_to, r.due_at, ${OVERDUE} AS overdue, r.share_details_with_board,
+                 ${BOARD_ASKED} AS board_asked`;
 
 // ---------------------------------------------------------------------------
 // Creating a report
@@ -143,7 +149,9 @@ export async function findForSchool(schoolId: string, id: string): Promise<Safet
 // reopened, are overdue, or already have proof / a final result.
 export async function listForBoard(boardId: string, status: string): Promise<SafetyRow[]> {
   const result = await pool.query<SafetyRow>(
-    `SELECT ${COLUMNS}
+    `SELECT ${COLUMNS},
+            (SELECT e.note FROM safety_report_events e WHERE e.report_id = r.id AND e.type = 'reopened' ORDER BY e.created_at DESC, e.id DESC LIMIT 1) AS reopen_note,
+            (SELECT COUNT(*)::int FROM safety_report_events e WHERE e.report_id = r.id AND e.type = 'reopened') AS reopen_count
      FROM safety_reports r
      JOIN schools s ON s.id = r.school_id
      WHERE s.board_id = $1 AND r.status = $2
@@ -155,6 +163,19 @@ export async function listForBoard(boardId: string, status: string): Promise<Saf
     [boardId, status],
   );
   return result.rows;
+}
+
+export async function findForBoard(boardId: string, id: string): Promise<SafetyRow | null> {
+  const result = await pool.query<SafetyRow>(
+    `SELECT ${COLUMNS},
+            (SELECT e.note FROM safety_report_events e WHERE e.report_id = r.id AND e.type = 'reopened' ORDER BY e.created_at DESC, e.id DESC LIMIT 1) AS reopen_note,
+            (SELECT COUNT(*)::int FROM safety_report_events e WHERE e.report_id = r.id AND e.type = 'reopened') AS reopen_count
+     FROM safety_reports r
+     JOIN schools s ON s.id = r.school_id
+     WHERE r.id = $2::uuid AND s.board_id = $1::uuid`,
+    [boardId, id],
+  );
+  return result.rows[0] ?? null;
 }
 
 export async function listEvents(reportId: string): Promise<EventRow[]> {
@@ -283,12 +304,14 @@ export async function confirmFix(input: {
   fixed: boolean;
   note: string | null;
   actorRole: 'student' | 'parent';
+  shareDetails?: boolean;
 }): Promise<{ schoolId: string } | null> {
   const result = await pool.query<{ school_id: string }>(
     `WITH upd AS (
        UPDATE safety_reports
        SET status = CASE WHEN $3::boolean THEN 'resolved' ELSE 'reopened' END,
-           resolved_at = CASE WHEN $3::boolean THEN now() ELSE NULL END
+           resolved_at = CASE WHEN $3::boolean THEN now() ELSE NULL END,
+           share_details_with_board = CASE WHEN NOT $3::boolean THEN COALESCE($6::boolean, false) ELSE share_details_with_board END
        WHERE id = $1::uuid AND reporter_id = $2::uuid AND status = 'proof_submitted'
        RETURNING id, school_id
      ), ev AS (
@@ -297,10 +320,58 @@ export async function confirmFix(input: {
        FROM upd
      )
      SELECT school_id FROM upd`,
-    [input.reportId, input.reporterId, input.fixed, input.note, input.actorRole],
+    [input.reportId, input.reporterId, input.fixed, input.note, input.actorRole, input.shareDetails ?? false],
   );
   const row = result.rows[0];
   return row ? { schoolId: row.school_id } : null;
+}
+
+export type RevealReporterRow = {
+  id: string;
+  share_details_with_board: boolean;
+  full_name: string;
+  role: string;
+  email: string | null;
+  phone: string | null;
+  school_name: string;
+  class_level: number | null;
+  section: string | null;
+  guardian_name: string | null;
+};
+
+export async function revealReporter(reportId: string, boardId: string): Promise<RevealReporterRow | null> {
+  const result = await pool.query<RevealReporterRow>(
+    `SELECT
+       r.id,
+       r.share_details_with_board,
+       u.full_name,
+       u.role,
+       u.email,
+       u.phone,
+       s.name AS school_name,
+       COALESCE(sp.class_level, c.class_level) AS class_level,
+       sp.section,
+       sp.guardian_name
+     FROM safety_reports r
+     JOIN schools s ON s.id = r.school_id
+     JOIN users u ON u.id = r.reporter_id
+     LEFT JOIN student_profiles sp ON sp.user_id = u.id
+     LEFT JOIN children c ON c.parent_id = u.id AND c.school_id = r.school_id
+     WHERE r.id = $1::uuid AND s.board_id = $2::uuid`,
+    [reportId, boardId],
+  );
+  return result.rows[0] ?? null;
+}
+
+export async function listBoardAdminIdsForSchool(schoolId: string): Promise<string[]> {
+  const result = await pool.query<{ user_id: string }>(
+    `SELECT ba.user_id
+     FROM board_admins ba
+     JOIN schools s ON s.board_id = ba.board_id
+     WHERE s.id = $1::uuid`,
+    [schoolId],
+  );
+  return result.rows.map((r) => r.user_id);
 }
 
 // ---------------------------------------------------------------------------

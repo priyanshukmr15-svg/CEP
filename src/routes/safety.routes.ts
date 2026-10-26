@@ -33,6 +33,8 @@ router.get(
 );
 
 // Board admin
+router.get('/board/:id', authorize('board_admin'), safetyController.boardReportDetail);
+router.post('/board/:id/reveal-reporter', authorize('board_admin'), safetyController.revealReporter);
 router.get('/', authorize('board_admin'), safetyController.boardReports);
 router.patch('/:id', authorize('board_admin'), safetyController.updateReport);
 

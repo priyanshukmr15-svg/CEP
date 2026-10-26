@@ -42,8 +42,8 @@ export async function myReportDetail(req: Request, res: Response) {
 export async function confirmFix(req: Request, res: Response) {
   const user = requireUser(req);
   const { id } = idParamSchema.parse(req.params);
-  const { fixed, note } = confirmFixSchema.parse(req.body);
-  const result = await safetyService.confirmFix(user, id, fixed, note ?? null);
+  const { fixed, note, shareDetails } = confirmFixSchema.parse(req.body);
+  const result = await safetyService.confirmFix(user, id, fixed, note ?? null, shareDetails);
   res.json({ status: 'success', data: result });
 }
 
@@ -110,6 +110,20 @@ export async function boardReports(req: Request, res: Response) {
   const { status } = safetyStatusQuerySchema.parse(req.query);
   const reports = await safetyService.listForBoard(user.id, status);
   res.json({ status: 'success', data: { reports } });
+}
+
+export async function boardReportDetail(req: Request, res: Response) {
+  const user = requireUser(req);
+  const { id } = idParamSchema.parse(req.params);
+  const report = await safetyService.boardDetail(user.id, id);
+  res.json({ status: 'success', data: { report } });
+}
+
+export async function revealReporter(req: Request, res: Response) {
+  const user = requireUser(req);
+  const { id } = idParamSchema.parse(req.params);
+  const reporter = await safetyService.revealReporter(user.id, id);
+  res.json({ status: 'success', data: { reporter, ...reporter } });
 }
 
 export async function updateReport(req: Request, res: Response) {

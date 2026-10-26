@@ -245,6 +245,43 @@ const migrations: { name: string; sql: string }[] = [
       WHERE NOT EXISTS (SELECT 1 FROM safety_report_events e WHERE e.report_id = r.id);
     `,
   },
+  {
+    name: '031_board_questions_reopened_reports_score_drops',
+    sql: `
+      -- 1) Student consent to share details with board
+      ALTER TABLE safety_reports
+        ADD COLUMN IF NOT EXISTS share_details_with_board BOOLEAN NOT NULL DEFAULT false;
+
+      -- 2) Board questions table
+      CREATE TABLE IF NOT EXISTS board_questions (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        school_id UUID NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+        trigger TEXT NOT NULL CHECK (trigger IN ('report', 'score_drop')),
+        report_id UUID REFERENCES safety_reports(id) ON DELETE SET NULL,
+        cycle_id UUID REFERENCES feedback_cycles(id) ON DELETE SET NULL,
+        asked_by UUID NOT NULL REFERENCES users(id),
+        question TEXT NOT NULL CHECK (length(btrim(question)) BETWEEN 10 AND 500),
+        due_at TIMESTAMPTZ NOT NULL DEFAULT (now() + interval '3 days'),
+        answer TEXT CHECK (answer IS NULL OR length(btrim(answer)) BETWEEN 10 AND 800),
+        answered_by UUID REFERENCES users(id),
+        answered_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_board_questions_school ON board_questions (school_id);
+      CREATE INDEX IF NOT EXISTS idx_board_questions_report ON board_questions (report_id);
+      CREATE INDEX IF NOT EXISTS idx_board_questions_cycle ON board_questions (school_id, cycle_id);
+
+      -- Partial unique indexes: one unanswered question per report, and one per (school_id, cycle_id)
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_board_questions_unanswered_report
+        ON board_questions (report_id)
+        WHERE answer IS NULL AND report_id IS NOT NULL;
+
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_board_questions_unanswered_cycle
+        ON board_questions (school_id, cycle_id)
+        WHERE answer IS NULL AND cycle_id IS NOT NULL;
+    `,
+  },
 ];
 
 async function run() {
