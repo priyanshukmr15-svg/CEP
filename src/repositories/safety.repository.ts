@@ -10,10 +10,10 @@ export type SafetyRow = {
   overdue: boolean;
   routed_to: string;
   due_at: Date;
-  share_details_with_board?: boolean;
-  board_asked?: boolean;
-  reopen_note?: string | null;
-  reopen_count?: number;
+  share_details_with_board: boolean;
+  board_asked: boolean;
+  reopen_note: string | null;
+  reopen_count: number | null;
 };
 
 export type EventRow = { type: string; actor_role: string; note: string | null; created_at: Date };
@@ -47,6 +47,10 @@ const BOARD_ASKED = `EXISTS (SELECT 1 FROM board_questions bq WHERE bq.report_id
 const COLUMNS = `r.id, s.name AS school_name, r.category, r.description, r.status, r.created_at,
                  r.routed_to, r.due_at, ${OVERDUE} AS overdue, r.share_details_with_board,
                  ${BOARD_ASKED} AS board_asked`;
+
+const BOARD_COLUMNS = `${COLUMNS},
+            (SELECT e.note FROM safety_report_events e WHERE e.report_id = r.id AND e.type = 'reopened' ORDER BY e.created_at DESC, e.id DESC LIMIT 1) AS reopen_note,
+            (SELECT COUNT(*)::int FROM safety_report_events e WHERE e.report_id = r.id AND e.type = 'reopened') AS reopen_count`;
 
 // ---------------------------------------------------------------------------
 // Creating a report
@@ -149,9 +153,7 @@ export async function findForSchool(schoolId: string, id: string): Promise<Safet
 // reopened, are overdue, or already have proof / a final result.
 export async function listForBoard(boardId: string, status: string): Promise<SafetyRow[]> {
   const result = await pool.query<SafetyRow>(
-    `SELECT ${COLUMNS},
-            (SELECT e.note FROM safety_report_events e WHERE e.report_id = r.id AND e.type = 'reopened' ORDER BY e.created_at DESC, e.id DESC LIMIT 1) AS reopen_note,
-            (SELECT COUNT(*)::int FROM safety_report_events e WHERE e.report_id = r.id AND e.type = 'reopened') AS reopen_count
+    `SELECT ${BOARD_COLUMNS}
      FROM safety_reports r
      JOIN schools s ON s.id = r.school_id
      WHERE s.board_id = $1 AND r.status = $2
@@ -167,9 +169,7 @@ export async function listForBoard(boardId: string, status: string): Promise<Saf
 
 export async function findForBoard(boardId: string, id: string): Promise<SafetyRow | null> {
   const result = await pool.query<SafetyRow>(
-    `SELECT ${COLUMNS},
-            (SELECT e.note FROM safety_report_events e WHERE e.report_id = r.id AND e.type = 'reopened' ORDER BY e.created_at DESC, e.id DESC LIMIT 1) AS reopen_note,
-            (SELECT COUNT(*)::int FROM safety_report_events e WHERE e.report_id = r.id AND e.type = 'reopened') AS reopen_count
+    `SELECT ${BOARD_COLUMNS}
      FROM safety_reports r
      JOIN schools s ON s.id = r.school_id
      WHERE r.id = $2::uuid AND s.board_id = $1::uuid`,
@@ -356,7 +356,11 @@ export async function revealReporter(reportId: string, boardId: string): Promise
      JOIN schools s ON s.id = r.school_id
      JOIN users u ON u.id = r.reporter_id
      LEFT JOIN student_profiles sp ON sp.user_id = u.id
-     LEFT JOIN children c ON c.parent_id = u.id AND c.school_id = r.school_id
+     LEFT JOIN LATERAL (
+       SELECT class_level FROM children
+       WHERE parent_id = u.id AND school_id = r.school_id
+       LIMIT 1
+     ) c ON true
      WHERE r.id = $1::uuid AND s.board_id = $2::uuid`,
     [reportId, boardId],
   );

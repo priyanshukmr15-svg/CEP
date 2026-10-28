@@ -4,7 +4,7 @@ export type BoardQuestionRow = {
   id: string;
   school_id: string;
   school_name: string;
-  trigger: 'report' | 'score_drop';
+  trigger: 'report' | 'score_drop' | 'general';
   report_id: string | null;
   cycle_id: string | null;
   asked_by: string;
@@ -44,9 +44,9 @@ const QUESTION_COLUMNS = `
 
 export async function createQuestion(input: {
   schoolId: string;
-  trigger: 'report' | 'score_drop';
-  reportId?: string | null;
-  cycleId?: string | null;
+  trigger: 'report' | 'score_drop' | 'general';
+  reportId: string | null;
+  cycleId: string | null;
   askedBy: string;
   question: string;
 }): Promise<BoardQuestionRow> {

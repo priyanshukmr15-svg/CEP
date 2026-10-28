@@ -123,7 +123,7 @@ export async function revealReporter(req: Request, res: Response) {
   const user = requireUser(req);
   const { id } = idParamSchema.parse(req.params);
   const reporter = await safetyService.revealReporter(user.id, id);
-  res.json({ status: 'success', data: { reporter, ...reporter } });
+  res.json({ status: 'success', data: reporter });
 }
 
 export async function updateReport(req: Request, res: Response) {

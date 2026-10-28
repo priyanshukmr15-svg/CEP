@@ -256,7 +256,7 @@ const migrations: { name: string; sql: string }[] = [
       CREATE TABLE IF NOT EXISTS board_questions (
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         school_id UUID NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
-        trigger TEXT NOT NULL CHECK (trigger IN ('report', 'score_drop')),
+        trigger TEXT NOT NULL CHECK (trigger IN ('report', 'score_drop', 'general')),
         report_id UUID REFERENCES safety_reports(id) ON DELETE SET NULL,
         cycle_id UUID REFERENCES feedback_cycles(id) ON DELETE SET NULL,
         asked_by UUID NOT NULL REFERENCES users(id),
@@ -265,21 +265,58 @@ const migrations: { name: string; sql: string }[] = [
         answer TEXT CHECK (answer IS NULL OR length(btrim(answer)) BETWEEN 10 AND 800),
         answered_by UUID REFERENCES users(id),
         answered_at TIMESTAMPTZ,
-        created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        CONSTRAINT board_questions_report_check
+          CHECK ((trigger = 'report' AND report_id IS NOT NULL) OR trigger <> 'report'),
+        CONSTRAINT board_questions_score_drop_check
+          CHECK ((trigger = 'score_drop' AND cycle_id IS NOT NULL AND school_id IS NOT NULL) OR trigger <> 'score_drop')
       );
 
       CREATE INDEX IF NOT EXISTS idx_board_questions_school ON board_questions (school_id);
       CREATE INDEX IF NOT EXISTS idx_board_questions_report ON board_questions (report_id);
       CREATE INDEX IF NOT EXISTS idx_board_questions_cycle ON board_questions (school_id, cycle_id);
 
-      -- Partial unique indexes: one unanswered question per report, and one per (school_id, cycle_id)
+      -- One unanswered question per report; one unanswered score_drop per (school, cycle).
+      -- general questions have no uniqueness limit.
       CREATE UNIQUE INDEX IF NOT EXISTS idx_board_questions_unanswered_report
         ON board_questions (report_id)
-        WHERE answer IS NULL AND report_id IS NOT NULL;
+        WHERE answer IS NULL AND report_id IS NOT NULL AND trigger = 'report';
 
-      CREATE UNIQUE INDEX IF NOT EXISTS idx_board_questions_unanswered_cycle
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_board_questions_unanswered_score_drop
         ON board_questions (school_id, cycle_id)
-        WHERE answer IS NULL AND cycle_id IS NOT NULL;
+        WHERE answer IS NULL AND trigger = 'score_drop' AND cycle_id IS NOT NULL;
+    `,
+  },
+  {
+    name: '032_board_questions_general_trigger',
+    sql: `
+      -- Widen trigger check if 031 already created the table without 'general'.
+      ALTER TABLE board_questions DROP CONSTRAINT IF EXISTS board_questions_trigger_check;
+      ALTER TABLE board_questions
+        ADD CONSTRAINT board_questions_trigger_check
+        CHECK (trigger IN ('report', 'score_drop', 'general'));
+
+      ALTER TABLE board_questions DROP CONSTRAINT IF EXISTS board_questions_report_check;
+      ALTER TABLE board_questions
+        ADD CONSTRAINT board_questions_report_check
+        CHECK ((trigger = 'report' AND report_id IS NOT NULL) OR trigger <> 'report');
+
+      ALTER TABLE board_questions DROP CONSTRAINT IF EXISTS board_questions_score_drop_check;
+      ALTER TABLE board_questions
+        ADD CONSTRAINT board_questions_score_drop_check
+        CHECK ((trigger = 'score_drop' AND cycle_id IS NOT NULL) OR trigger <> 'score_drop');
+
+      DROP INDEX IF EXISTS idx_board_questions_unanswered_general;
+      DROP INDEX IF EXISTS idx_board_questions_unanswered_cycle;
+      DROP INDEX IF EXISTS idx_board_questions_unanswered_report;
+
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_board_questions_unanswered_report
+        ON board_questions (report_id)
+        WHERE answer IS NULL AND report_id IS NOT NULL AND trigger = 'report';
+
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_board_questions_unanswered_score_drop
+        ON board_questions (school_id, cycle_id)
+        WHERE answer IS NULL AND trigger = 'score_drop' AND cycle_id IS NOT NULL;
     `,
   },
 ];

@@ -26,19 +26,32 @@ function toQuestionDTO(r: BoardQuestionRow) {
 export async function createQuestion(adminId: string, input: CreateBoardQuestionInput) {
   const boardId = await getBoardIdForAdmin(adminId);
   let schoolId: string;
+  let reportId: string | null = null;
+  let cycleId: string | null = null;
 
   if (input.trigger === 'report') {
     if (!input.reportId) throw new AppError(400, 'reportId is required for report questions');
     const match = await questionRepo.findReportSchool(input.reportId, boardId);
     if (!match) throw new AppError(404, 'Report not found under your board');
     schoolId = match.schoolId;
-  } else {
+    reportId = input.reportId;
+  } else if (input.trigger === 'score_drop') {
     if (!input.schoolId || !input.cycleId) {
       throw new AppError(400, 'schoolId and cycleId are required for score drop questions');
     }
     const match = await questionRepo.checkSchoolBelongsToBoard(input.schoolId, boardId);
     if (!match) throw new AppError(404, 'School not found under your board');
     schoolId = match.schoolId;
+    cycleId = input.cycleId;
+  } else if (input.trigger === 'general') {
+    if (!input.schoolId) {
+      throw new AppError(400, 'schoolId is required for general questions');
+    }
+    const match = await questionRepo.checkSchoolBelongsToBoard(input.schoolId, boardId);
+    if (!match) throw new AppError(404, 'School not found under your board');
+    schoolId = match.schoolId;
+  } else {
+    throw new AppError(400, 'Invalid trigger type');
   }
 
   let row: BoardQuestionRow;
@@ -46,8 +59,8 @@ export async function createQuestion(adminId: string, input: CreateBoardQuestion
     row = await questionRepo.createQuestion({
       schoolId,
       trigger: input.trigger,
-      reportId: input.reportId ?? null,
-      cycleId: input.cycleId ?? null,
+      reportId,
+      cycleId,
       askedBy: adminId,
       question: input.question,
     });

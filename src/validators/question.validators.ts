@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const createBoardQuestionSchema = z
   .object({
-    trigger: z.enum(['report', 'score_drop']),
+    trigger: z.enum(['report', 'score_drop', 'general']),
     reportId: z.string().uuid().optional(),
     schoolId: z.string().uuid().optional(),
     cycleId: z.string().uuid().optional(),
@@ -13,8 +13,15 @@ export const createBoardQuestionSchema = z
       .max(500, 'Question cannot exceed 500 characters'),
   })
   .refine(
-    (d) => (d.trigger === 'report' ? Boolean(d.reportId) : Boolean(d.schoolId && d.cycleId)),
-    { message: 'Provide reportId for report questions, or schoolId and cycleId for score drop questions' },
+    (d) =>
+      d.trigger === 'report'
+        ? Boolean(d.reportId)
+        : d.trigger === 'score_drop'
+        ? Boolean(d.schoolId && d.cycleId)
+        : d.trigger === 'general'
+        ? Boolean(d.schoolId)
+        : false,
+    { message: 'Provide required IDs for the selected trigger' },
   );
 
 export const boardQuestionStatusQuerySchema = z.object({

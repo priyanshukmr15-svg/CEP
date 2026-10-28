@@ -23,7 +23,7 @@ const MAX_REPORTS_PER_DAY = 5;
 
 // ---------- shaping data for the API ----------------------------------------
 
-function toReport(r: SafetyRow, proof: ProofInfo | null) {
+function toReport(r: SafetyRow, proof: ProofInfo | null, forBoard: boolean) {
   return {
     id: r.id,
     school: r.school_name,
@@ -36,9 +36,13 @@ function toReport(r: SafetyRow, proof: ProofInfo | null) {
     dueAt: r.due_at,
     proof,
     boardAsked: Boolean(r.board_asked),
-    reopenNote: r.reopen_note ?? null,
-    reopenCount: r.reopen_count ?? 0,
-    reporterSharedDetails: Boolean(r.share_details_with_board),
+    ...(forBoard
+      ? {
+          reopenNote: r.reopen_note ?? null,
+          reopenCount: r.reopen_count ?? 0,
+          reporterSharedDetails: Boolean(r.share_details_with_board),
+        }
+      : {}),
   };
 }
 
@@ -65,18 +69,18 @@ function groupProofs(rows: ProofRow[]): Map<string, ProofInfo> {
   return result;
 }
 
-async function toReports(rows: SafetyRow[]) {
+async function toReports(rows: SafetyRow[], forBoard = false) {
   const proofs = groupProofs(await safetyRepository.proofsFor(rows.map((r) => r.id)));
-  return rows.map((r) => toReport(r, proofs.get(r.id) ?? null));
+  return rows.map((r) => toReport(r, proofs.get(r.id) ?? null, forBoard));
 }
 
-async function toDetail(row: SafetyRow) {
+async function toDetail(row: SafetyRow, forBoard = false) {
   const [proofs, events] = await Promise.all([
     safetyRepository.proofsFor([row.id]),
     safetyRepository.listEvents(row.id),
   ]);
   return {
-    ...toReport(row, groupProofs(proofs).get(row.id) ?? null),
+    ...toReport(row, groupProofs(proofs).get(row.id) ?? null, forBoard),
     // Only the role of the actor is shown, never a name.
     timeline: events.map((e) => ({
       type: e.type,
@@ -263,14 +267,14 @@ export async function resolveWithProof(adminId: string, id: string, note: string
 
 export async function listForBoard(adminId: string, status: string) {
   const boardId = await getBoardIdForAdmin(adminId);
-  return toReports(await safetyRepository.listForBoard(boardId, status));
+  return toReports(await safetyRepository.listForBoard(boardId, status), true);
 }
 
 export async function boardDetail(adminId: string, id: string) {
   const boardId = await getBoardIdForAdmin(adminId);
   const row = await safetyRepository.findForBoard(boardId, id);
   if (!row) throw new AppError(404, 'Report not found under your board');
-  return toDetail(row);
+  return toDetail(row, true);
 }
 
 export async function revealReporter(adminId: string, id: string) {
