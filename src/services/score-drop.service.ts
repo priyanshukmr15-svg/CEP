@@ -3,9 +3,13 @@ import * as scoreDropRepo from '../repositories/score-drop.repository.js';
 import { buildSchoolReport } from './scoring.service.js';
 import { getBoardIdForAdmin } from './scope.service.js';
 
-export const SCORE_DROP_MIN_RESPONSES = 5;
-export const SCORE_DROP_OVERALL_THRESHOLD = 5;
-export const SCORE_DROP_CATEGORY_THRESHOLD = 10;
+export const MIN_RESPONSES = 5;
+export const OVERALL_DROP_POINTS = 5;
+export const CATEGORY_DROP_POINTS = 10;
+
+export const SCORE_DROP_MIN_RESPONSES = MIN_RESPONSES;
+export const SCORE_DROP_OVERALL_THRESHOLD = OVERALL_DROP_POINTS;
+export const SCORE_DROP_CATEGORY_THRESHOLD = CATEGORY_DROP_POINTS;
 
 function diff(current: number | null, previous: number | null): number | null {
   if (current === null || previous === null) return null;
@@ -57,8 +61,8 @@ export async function getScoreDrops(adminId: string): Promise<ScoreDropItem[]> {
     const responsesPrevious = previousReport.responses.total;
 
     if (
-      responsesCurrent < SCORE_DROP_MIN_RESPONSES ||
-      responsesPrevious < SCORE_DROP_MIN_RESPONSES
+      responsesCurrent < MIN_RESPONSES ||
+      responsesPrevious < MIN_RESPONSES
     ) {
       continue;
     }
@@ -69,7 +73,7 @@ export async function getScoreDrops(adminId: string): Promise<ScoreDropItem[]> {
     const overallFell =
       currentOverall !== null &&
       previousOverall !== null &&
-      previousOverall - currentOverall >= SCORE_DROP_OVERALL_THRESHOLD;
+      previousOverall - currentOverall >= OVERALL_DROP_POINTS;
 
     const fallenCategories: ScoreDropItem['categories'] = [];
     let anyCategoryFellByThreshold = false;
@@ -87,7 +91,7 @@ export async function getScoreDrops(adminId: string): Promise<ScoreDropItem[]> {
           previous: prevScore,
           change: diff(currScore, prevScore),
         });
-        if (prevScore - currScore >= SCORE_DROP_CATEGORY_THRESHOLD) {
+        if (prevScore - currScore >= CATEGORY_DROP_POINTS) {
           anyCategoryFellByThreshold = true;
         }
       }

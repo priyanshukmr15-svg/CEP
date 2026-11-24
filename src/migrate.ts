@@ -246,13 +246,17 @@ const migrations: { name: string; sql: string }[] = [
     `,
   },
   {
-    name: '031_board_questions_reopened_reports_score_drops',
+    name: '031_share_details_with_board',
     sql: `
       -- 1) Student consent to share details with board
       ALTER TABLE safety_reports
         ADD COLUMN IF NOT EXISTS share_details_with_board BOOLEAN NOT NULL DEFAULT false;
-
-      -- 2) Board questions table
+    `,
+  },
+  {
+    name: '032_board_questions',
+    sql: `
+      -- Board questions table
       CREATE TABLE IF NOT EXISTS board_questions (
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         school_id UUID NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
@@ -278,38 +282,6 @@ const migrations: { name: string; sql: string }[] = [
 
       -- One unanswered question per report; one unanswered score_drop per (school, cycle).
       -- general questions have no uniqueness limit.
-      CREATE UNIQUE INDEX IF NOT EXISTS idx_board_questions_unanswered_report
-        ON board_questions (report_id)
-        WHERE answer IS NULL AND report_id IS NOT NULL AND trigger = 'report';
-
-      CREATE UNIQUE INDEX IF NOT EXISTS idx_board_questions_unanswered_score_drop
-        ON board_questions (school_id, cycle_id)
-        WHERE answer IS NULL AND trigger = 'score_drop' AND cycle_id IS NOT NULL;
-    `,
-  },
-  {
-    name: '032_board_questions_general_trigger',
-    sql: `
-      -- Widen trigger check if 031 already created the table without 'general'.
-      ALTER TABLE board_questions DROP CONSTRAINT IF EXISTS board_questions_trigger_check;
-      ALTER TABLE board_questions
-        ADD CONSTRAINT board_questions_trigger_check
-        CHECK (trigger IN ('report', 'score_drop', 'general'));
-
-      ALTER TABLE board_questions DROP CONSTRAINT IF EXISTS board_questions_report_check;
-      ALTER TABLE board_questions
-        ADD CONSTRAINT board_questions_report_check
-        CHECK ((trigger = 'report' AND report_id IS NOT NULL) OR trigger <> 'report');
-
-      ALTER TABLE board_questions DROP CONSTRAINT IF EXISTS board_questions_score_drop_check;
-      ALTER TABLE board_questions
-        ADD CONSTRAINT board_questions_score_drop_check
-        CHECK ((trigger = 'score_drop' AND cycle_id IS NOT NULL) OR trigger <> 'score_drop');
-
-      DROP INDEX IF EXISTS idx_board_questions_unanswered_general;
-      DROP INDEX IF EXISTS idx_board_questions_unanswered_cycle;
-      DROP INDEX IF EXISTS idx_board_questions_unanswered_report;
-
       CREATE UNIQUE INDEX IF NOT EXISTS idx_board_questions_unanswered_report
         ON board_questions (report_id)
         WHERE answer IS NULL AND report_id IS NOT NULL AND trigger = 'report';
