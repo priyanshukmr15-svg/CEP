@@ -45,14 +45,8 @@ export async function listStudents(reviewer: Reviewer, status: string) {
   return items.map(toItem);
 }
 
-export async function listChildren(reviewer: Reviewer, status: string) {
-  const scope = await getScope(reviewer);
-  const items = await reviewRepository.listChildren(scope, status);
-  return items.map(toItem);
-}
-
 export async function decide(
-  kind: 'student' | 'child',
+  kind: 'student',
   reviewer: Reviewer,
   id: string,
   input: ReviewDecisionInput,

@@ -67,31 +67,12 @@ export async function listStudents(scope: ReviewScope, status: string): Promise<
   return result.rows;
 }
 
-// Note: the parent's identity is deliberately NOT selected here.
-export async function listChildren(scope: ReviewScope, status: string): Promise<ReviewItem[]> {
-  const result = await pool.query<ReviewItem>(
-    `SELECT c.id, c.full_name, c.class_level, c.academic_year,
-            c.approval_status, c.rejection_reason, c.created_at,
-            s.name AS school_name
-     FROM children c
-     JOIN schools s ON s.id = c.school_id
-     WHERE ($1::uuid IS NULL OR c.school_id = $1::uuid)
-       AND ($2::uuid IS NULL OR s.board_id = $2::uuid)
-       AND c.approval_status = $3::text
-     ORDER BY c.created_at
-     LIMIT 100`,
-    [scope.schoolId, scope.boardId, status],
-  );
-  return result.rows;
-}
-
-type Kind = 'student' | 'child';
+type Kind = 'student';
 
 // Table and column names come from this fixed map (never from user input),
 // which is why it is safe to place them directly in the SQL text.
 const TARGETS = {
   student: { table: 'student_profiles', idColumn: 'user_id' },
-  child: { table: 'children', idColumn: 'id' },
 } as const;
 
 type Decision = {

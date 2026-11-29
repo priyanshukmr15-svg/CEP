@@ -1,6 +1,4 @@
 import * as historyRepository from '../repositories/history.repository.js';
-import * as feedbackRepository from '../repositories/feedback.repository.js';
-import { pool } from '../config/db.js';
 import type { HistoryRow } from '../repositories/history.repository.js';
 import { AppError } from '../utils/AppError.js';
 import type { UserRole } from '../repositories/user.repository.js';
@@ -22,7 +20,6 @@ function toItem(r: HistoryRow) {
     term: r.term_name,
     academicYear: r.academic_year,
     school: r.school_name,
-    child: r.child_name,
     submittedAt: r.submitted_at,
   };
 }
@@ -60,23 +57,8 @@ export async function getSubmission(userId: string, submissionId: string) {
 }
 
 // Feature 4: compare the user's two most recent terms.
-export async function compareTerms(user: User, childId: string | undefined) {
-  // Parents must own the child.
-  if (user.role === 'parent' && childId) {
-    const r = await pool.query(
-      'SELECT 1 FROM children WHERE id = $1 AND parent_id = $2',
-      [childId, user.id],
-    );
-    if ((r.rowCount ?? 0) === 0) throw new AppError(403, 'Child not found or does not belong to you');
-  }
-  if (user.role === 'student' && childId) {
-    throw new AppError(400, 'Students must not send a childId');
-  }
-
-  const subs = await historyRepository.findLastTwoSubmissions(
-    user.id,
-    childId ?? null,
-  );
+export async function compareTerms(user: User) {
+  const subs = await historyRepository.findLastTwoSubmissions(user.id);
 
   if (subs.length === 0) {
     return {

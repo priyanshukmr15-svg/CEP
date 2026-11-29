@@ -2,7 +2,6 @@ import { pool } from '../config/db.js';
 
 export type UserRole =
   | 'student'
-  | 'parent'
   | 'school_admin'
   | 'board_admin'
   | 'verifier'

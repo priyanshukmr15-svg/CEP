@@ -3,7 +3,7 @@ import { pool } from '../config/db.js';
 // Creates the current feedback term and the questionnaire. Safe to run more than once.
 
 type Question = {
-  audience: 'student' | 'parent';
+  audience: 'student';
   category: string;
   text: string;
   type: 'yes_no' | 'rating' | 'text';
@@ -13,7 +13,7 @@ type Question = {
 };
 
 function q(
-  audience: 'student' | 'parent',
+  audience: 'student',
   category: string,
   text: string,
   type: 'yes_no' | 'rating' | 'text',
@@ -39,20 +39,6 @@ const questions: Question[] = [
   q('student', 'safety', 'Does the school handle bullying complaints properly?', 'yes_no', 'safety', null),
   q('student', 'inclusion', 'Is the school accessible for students with disabilities (ramps, toilets)?', 'yes_no', 'inclusion', 'ramps_accessibility'),
   q('student', 'improvement', 'What is the one improvement you want first? (optional)', 'text', null, null, false),
-
-  // ----- parents (Class 1 to 6) -----
-  q('parent', 'toilets', 'Are the toilets clean and functional?', 'yes_no', 'basic_facilities', 'toilets'),
-  q('parent', 'drinking_water', 'Is clean drinking water available at school?', 'yes_no', 'basic_facilities', 'drinking_water'),
-  q('parent', 'classrooms', 'Rate the classroom environment from 1 to 5', 'rating', 'basic_facilities', null),
-  q('parent', 'sports', 'Does your child take part in sports or physical activities at school?', 'yes_no', 'sports', 'playground'),
-  q('parent', 'sports', 'Does the school provide sports equipment?', 'yes_no', 'sports', 'sports_equipment'),
-  q('parent', 'library', 'Does your child get to use the school library?', 'yes_no', 'learning_resources', 'library'),
-  q('parent', 'computer_lab', 'Does your child get to use a working computer lab?', 'yes_no', 'learning_resources', 'computer_lab'),
-  q('parent', 'communication', 'Rate the communication from teachers from 1 to 5', 'rating', null, null),
-  q('parent', 'safety', 'Do you feel the school campus is safe?', 'yes_no', 'safety', null),
-  q('parent', 'inclusion', 'Is the school accessible for children with disabilities?', 'yes_no', 'inclusion', 'ramps_accessibility'),
-  q('parent', 'overall', 'Rate your overall satisfaction with the school from 1 to 5', 'rating', null, null),
-  q('parent', 'improvement', 'What is the one improvement you want first? (optional)', 'text', null, null, false),
 ];
 
 try {

@@ -5,7 +5,7 @@ import { authorize } from '../middlewares/authorize.js';
 
 const router = Router();
 
-router.use(authenticate, authorize('student', 'parent'));
+router.use(authenticate, authorize('student'));
 
 router.get('/compare', historyController.compareTerms);
 router.get('/', historyController.listHistory);

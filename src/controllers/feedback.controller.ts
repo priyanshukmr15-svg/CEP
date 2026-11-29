@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express';
-import { submitFeedbackSchema, schoolSummaryQuerySchema } from '../validators/feedback.validators.js';
+import { submitFeedbackSchema } from '../validators/feedback.validators.js';
 import * as feedbackService from '../services/feedback.service.js';
 import { requireUser } from '../utils/requireUser.js';
 import { AppError } from '../utils/AppError.js';
@@ -31,7 +31,6 @@ export async function uploadAttachment(req: Request, res: Response) {
 
 export async function schoolSummary(req: Request, res: Response) {
   const user = requireUser(req);
-  const { childId } = schoolSummaryQuerySchema.parse(req.query);
-  const result = await feedbackService.getSchoolSummary(user, childId);
+  const result = await feedbackService.getSchoolSummary(user);
   res.json({ status: 'success', data: result });
 }

@@ -87,7 +87,7 @@ export async function getSchoolReport(adminId: string) {
 export async function getBoardOverview(adminId: string) {
   const boardId = await getBoardIdForAdmin(adminId);
   const cycle = await getActiveCycle();
-  const ids = await reportRepository.listSchoolIds({ boardId, city: null });
+  const ids = await reportRepository.listSchoolIds({ boardId, board: null, city: null });
   const reports = await buildAll(ids, cycle);
   return { term: cycle.name, schools: ranked(reports.map(summarize), 'score') };
 }
@@ -101,13 +101,22 @@ export async function getBoardSchoolReport(adminId: string, schoolId: string) {
   return buildWithComparison(schoolId, cycle, previousCycle);
 }
 
-type RankingFilters = { city: string | null; boardId: string | null; sort: RankSort };
+type RankingFilters = {
+  city: string | null;
+  boardId: string | null;
+  board?: 'CBSE' | 'ICSE' | 'GOVERNMENT' | null;
+  sort: RankSort;
+};
 
 // Public leaderboard: only schools that have enough responses to have a score.
 // With sort=improved it becomes the "Most Improved Schools" list.
 export async function getRankings(filters: RankingFilters) {
   const cycle = await getActiveCycle();
-  const ids = await reportRepository.listSchoolIds({ boardId: filters.boardId, city: filters.city });
+  const ids = await reportRepository.listSchoolIds({
+    boardId: filters.boardId,
+    board: filters.board ?? null,
+    city: filters.city,
+  });
   const reports = await buildAll(ids, cycle);
   const summaries = reports.map(summarize).filter((s) => s.overallScore !== null);
   const shown = filters.sort === 'improved' ? summaries.filter((s) => s.change !== null) : summaries;

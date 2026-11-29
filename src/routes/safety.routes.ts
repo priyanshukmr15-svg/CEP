@@ -8,11 +8,11 @@ const router = Router();
 
 router.use(authenticate);
 
-// Student / parent
-router.post('/', authorize('student', 'parent'), safetyController.createReport);
-router.get('/mine', authorize('student', 'parent'), safetyController.myReports);
-router.get('/mine/:id', authorize('student', 'parent'), safetyController.myReportDetail);
-router.post('/mine/:id/confirm', authorize('student', 'parent'), safetyController.confirmFix);
+// Student
+router.post('/', authorize('student'), safetyController.createReport);
+router.get('/mine', authorize('student'), safetyController.myReports);
+router.get('/mine/:id', authorize('student'), safetyController.myReportDetail);
+router.post('/mine/:id/confirm', authorize('student'), safetyController.confirmFix);
 
 // School admin
 router.get('/school', authorize('school_admin'), safetyController.schoolReports);
@@ -28,7 +28,7 @@ router.post(
 // Proof files: access is checked inside the service (reporter / own school / own board)
 router.get(
   '/attachments/:attachmentId',
-  authorize('student', 'parent', 'school_admin', 'board_admin'),
+  authorize('student', 'school_admin', 'board_admin'),
   safetyController.downloadAttachment,
 );
 

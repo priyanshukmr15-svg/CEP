@@ -4,7 +4,6 @@ import { facilityCategories } from './facility.validators.js';
 export const createSafetyReportSchema = z.object({
   category: z.enum(['safety', 'bullying', 'facility', 'other']),
   description: z.string().trim().min(10).max(1000),
-  childId: z.string().uuid().optional(), // only parents send this
 });
 
 export const safetyStatusQuerySchema = z.object({

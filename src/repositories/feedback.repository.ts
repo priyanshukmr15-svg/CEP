@@ -25,7 +25,7 @@ export type NewAnswer = {
 type NewSubmission = {
   cycleId: string;
   schoolId: string;
-  audience: 'student' | 'parent';
+  audience: 'student';
   submittedBy: string;
   childId: string | null;
   answers: NewAnswer[];
@@ -66,19 +66,6 @@ export async function findApprovedStudentSchoolId(userId: string): Promise<strin
     `SELECT school_id FROM student_profiles
      WHERE user_id = $1 AND approval_status = 'approved'`,
     [userId],
-  );
-  return result.rows[0]?.school_id ?? null;
-}
-
-// The child must belong to this parent and be approved.
-export async function findApprovedChildSchoolId(
-  parentId: string,
-  childId: string,
-): Promise<string | null> {
-  const result = await pool.query<{ school_id: string }>(
-    `SELECT school_id FROM children
-     WHERE id = $1 AND parent_id = $2 AND approval_status = 'approved'`,
-    [childId, parentId],
   );
   return result.rows[0]?.school_id ?? null;
 }

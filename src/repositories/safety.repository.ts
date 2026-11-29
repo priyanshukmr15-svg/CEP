@@ -61,7 +61,7 @@ type NewReport = {
   schoolId: string;
   category: string;
   description: string;
-  actorRole: 'student' | 'parent';
+  actorRole: 'student';
 };
 
 // Routing rule: bullying/safety go straight to the board; so does any report for a school
@@ -295,7 +295,7 @@ export async function submitProof(input: {
 }
 
 // ---------------------------------------------------------------------------
-// Student / parent confirms the fix (or says it is not fixed)
+// Student confirms the fix (or says it is not fixed)
 // ---------------------------------------------------------------------------
 
 export async function confirmFix(input: {
@@ -303,7 +303,7 @@ export async function confirmFix(input: {
   reporterId: string;
   fixed: boolean;
   note: string | null;
-  actorRole: 'student' | 'parent';
+  actorRole: 'student';
   shareDetails?: boolean;
 }): Promise<{ schoolId: string } | null> {
   const result = await pool.query<{ school_id: string }>(
@@ -349,18 +349,13 @@ export async function revealReporter(reportId: string, boardId: string): Promise
        u.email,
        u.phone,
        s.name AS school_name,
-       COALESCE(sp.class_level, c.class_level) AS class_level,
+       sp.class_level,
        sp.section,
        sp.guardian_name
      FROM safety_reports r
      JOIN schools s ON s.id = r.school_id
      JOIN users u ON u.id = r.reporter_id
      LEFT JOIN student_profiles sp ON sp.user_id = u.id
-     LEFT JOIN LATERAL (
-       SELECT class_level FROM children
-       WHERE parent_id = u.id AND school_id = r.school_id
-       LIMIT 1
-     ) c ON true
      WHERE r.id = $1::uuid AND s.board_id = $2::uuid`,
     [reportId, boardId],
   );

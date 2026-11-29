@@ -119,7 +119,7 @@ export async function buildSchoolReport(schoolId: string, cycle: { id: string; n
   const suggestions: string[] = [];
   if (!enoughResponses) {
     suggestions.push(
-      `Not enough verified responses yet (${counts.total} of ${SCORING.minResponsesForScore} needed). Encourage students and parents to submit feedback.`,
+      `Not enough verified responses yet (${counts.total} of ${SCORING.minResponsesForScore} needed). Encourage students to submit feedback.`,
     );
   }
   for (const c of categories) {
@@ -145,7 +145,6 @@ export async function buildSchoolReport(schoolId: string, cycle: { id: string; n
     responses: {
       total: counts.total,
       fromStudents: counts.students,
-      fromParents: counts.parents,
       confidence: confidenceFor(counts.total),
     },
     overallScore,

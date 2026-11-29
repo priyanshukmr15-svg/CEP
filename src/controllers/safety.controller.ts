@@ -17,7 +17,7 @@ import { requireUser } from '../utils/requireUser.js';
 import { removeFiles } from '../utils/issueFiles.js';
 import type { UploadedFile } from '../utils/issueFiles.js';
 
-// ---- student / parent ------------------------------------------------------
+// ---- student ---------------------------------------------------------------
 
 export async function createReport(req: Request, res: Response) {
   const user = requireUser(req);
@@ -86,7 +86,7 @@ export async function resolveWithProof(req: Request, res: Response) {
   }
 }
 
-// ---- proof files (student, parent, school admin, board admin) --------------
+// ---- proof files (student, school admin, board admin) ----------------------
 
 export async function downloadAttachment(req: Request, res: Response) {
   const user = requireUser(req);

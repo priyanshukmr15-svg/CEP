@@ -1,12 +1,13 @@
+import { pathToFileURL } from 'node:url';
 import bcrypt from 'bcryptjs';
 import type { PoolClient } from 'pg';
 import { pool } from '../config/db.js';
 
-// Creates 3 demo schools with fake approved students and parents who have already
+// Creates 3 demo schools with fake approved students who have already
 // submitted feedback, so reports and rankings look real. Safe to run more than once.
 // All demo accounts use the password: password123
 
-type DemoSchool = {
+export type DemoSchool = {
   name: string;
   udise: string;
   adminEmail: string;
@@ -21,7 +22,7 @@ const demoSchools: DemoSchool[] = [
   { name: 'Riverside Municipal School', udise: '27150200203', adminEmail: 'riverside.admin@example.com', type: 'municipal', quality: 0.35, weak: [] },
 ];
 
-const claimedFacilities: { category: string; description: string }[] = [
+export const claimedFacilities: { category: string; description: string }[] = [
   { category: 'toilets', description: 'Separate toilets for boys and girls' },
   { category: 'drinking_water', description: 'RO water on every floor' },
   { category: 'playground', description: 'Daily sports period' },
@@ -32,7 +33,7 @@ const claimedFacilities: { category: string; description: string }[] = [
   { category: 'ramps_accessibility', description: 'Ramps at main entrance' },
 ];
 
-type DemoQuestion = {
+export type DemoQuestion = {
   id: string;
   audience: string;
   answer_type: string;
@@ -40,7 +41,7 @@ type DemoQuestion = {
 };
 
 // Small repeatable random generator, so the demo data is the same every time.
-function makeRandom(seed: number) {
+export function makeRandom(seed: number) {
   let a = seed;
   return () => {
     a |= 0;
@@ -51,7 +52,7 @@ function makeRandom(seed: number) {
   };
 }
 
-async function insertUser(
+export async function insertUser(
   client: PoolClient,
   passwordHash: string,
   fullName: string,
@@ -69,10 +70,10 @@ async function insertUser(
   return id;
 }
 
-type FeedbackJob = {
+export type FeedbackJob = {
   cycleId: string;
   schoolId: string;
-  audience: 'student' | 'parent';
+  audience: 'student';
   userId: string;
   childId: string | null;
   school: DemoSchool;
@@ -80,7 +81,7 @@ type FeedbackJob = {
   random: () => number;
 };
 
-async function submitDemoFeedback(client: PoolClient, job: FeedbackJob) {
+export async function submitDemoFeedback(client: PoolClient, job: FeedbackJob) {
   const submission = await client.query<{ id: string }>(
     `INSERT INTO feedback_submissions (cycle_id, school_id, audience, submitted_by, child_id)
      VALUES ($1, $2, $3, $4, $5)
@@ -111,6 +112,8 @@ async function submitDemoFeedback(client: PoolClient, job: FeedbackJob) {
   }
 }
 
+const isMain = process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (isMain) {
 const client = await pool.connect();
 try {
   const existing = await client.query<{ n: number }>(
@@ -188,21 +191,7 @@ try {
         await submitDemoFeedback(client, { cycleId, schoolId, audience: 'student', userId, childId: null, school, questions, random });
       }
 
-      // 10 parents, each with one approved child (Class 1 to 6)
-      for (let i = 1; i <= 10; i++) {
-        const userId = await insertUser(client, passwordHash, `Demo Parent ${n}-${i}`, `parent${n}_${i}@demo.example`, 'parent');
-        const childResult = await client.query<{ id: string }>(
-          `INSERT INTO children (parent_id, full_name, relationship, class_level, school_id, academic_year, approval_status)
-           VALUES ($1, $2, 'Parent', $3, $4, '2026-27', 'approved')
-           RETURNING id`,
-          [userId, `Demo Child ${n}-${i}`, 1 + (i % 6), schoolId],
-        );
-        const childId = childResult.rows[0]?.id;
-        if (!childId) throw new Error('Could not create child');
-        await submitDemoFeedback(client, { cycleId, schoolId, audience: 'parent', userId, childId, school, questions, random });
-      }
-
-      console.log(`Created ${school.name} (30 responses)`);
+      console.log(`Created ${school.name} (20 responses)`);
     }
 
     await client.query('COMMIT');
@@ -217,4 +206,5 @@ try {
 } finally {
   client.release();
   await pool.end();
+}
 }

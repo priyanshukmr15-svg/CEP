@@ -28,6 +28,7 @@ export async function rankings(req: Request, res: Response) {
   const result = await reportService.getRankings({
     city: filters.city || null,
     boardId: filters.boardId ?? null,
+    board: filters.board ?? null,
     sort: filters.sort,
   });
   res.json({ status: 'success', data: result });

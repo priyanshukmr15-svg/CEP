@@ -95,31 +95,23 @@ async function notifyMany(userIds: string[], message: { type: string; title: str
   await Promise.all(userIds.map((userId) => sendNotification({ userId, ...message })));
 }
 
-// ---------- student / parent -------------------------------------------------
+// ---------- student ----------------------------------------------------------
 
 // A report must be tied to a school the reporter is genuinely approved at.
-async function resolveSchoolId(user: Actor, childId: string | undefined): Promise<string> {
-  if (user.role === 'student') {
-    if (childId) throw new AppError(400, 'Students must not send a childId');
-    const schoolId = await feedbackRepository.findApprovedStudentSchoolId(user.id);
-    if (!schoolId) {
-      throw new AppError(403, 'Your student profile must be approved before you can send a report');
-    }
-    return schoolId;
+async function resolveSchoolId(user: Actor): Promise<string> {
+  const schoolId = await feedbackRepository.findApprovedStudentSchoolId(user.id);
+  if (!schoolId) {
+    throw new AppError(403, 'Your student profile must be approved before you can send a report');
   }
-
-  if (!childId) throw new AppError(400, 'childId is required for parent reports');
-  const schoolId = await feedbackRepository.findApprovedChildSchoolId(user.id, childId);
-  if (!schoolId) throw new AppError(403, 'Child not found, or not approved yet');
   return schoolId;
 }
 
-function reporterRole(user: Actor): 'student' | 'parent' {
-  return user.role === 'parent' ? 'parent' : 'student';
+function reporterRole(_user: Actor): 'student' {
+  return 'student';
 }
 
 export async function createReport(user: Actor, input: CreateSafetyReportInput) {
-  const schoolId = await resolveSchoolId(user, input.childId);
+  const schoolId = await resolveSchoolId(user);
 
   const recent = await safetyRepository.countRecentByReporter(user.id);
   if (recent >= MAX_REPORTS_PER_DAY) {
@@ -319,7 +311,7 @@ export async function openAttachment(user: Actor, attachmentId: string) {
   if (!file) throw new AppError(404, 'File not found');
 
   let allowed = false;
-  if (user.role === 'student' || user.role === 'parent') {
+  if (user.role === 'student') {
     allowed = file.reporter_id === user.id;
   } else if (user.role === 'school_admin') {
     allowed = (await getSchoolIdForAdmin(user.id)) === file.school_id;

@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
 export const submitFeedbackSchema = z.object({
-  childId: z.string().uuid().optional(),
   answers: z
     .array(
       z.object({
@@ -16,7 +15,3 @@ export const submitFeedbackSchema = z.object({
 });
 
 export type SubmitFeedbackInput = z.infer<typeof submitFeedbackSchema>;
-
-export const schoolSummaryQuerySchema = z.object({
-  childId: z.string().uuid().optional(),
-});

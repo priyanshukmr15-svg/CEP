@@ -5,7 +5,6 @@ export type HistoryRow = {
   term_name: string;
   academic_year: string;
   school_name: string;
-  child_name: string | null;
   submitted_at: Date;
 };
 
@@ -25,11 +24,10 @@ export type HistoryAnswerRow = {
 };
 
 const HISTORY_SELECT = `SELECT fs.id, c.name AS term_name, c.academic_year,
-       s.name AS school_name, ch.full_name AS child_name, fs.submitted_at
+       s.name AS school_name, fs.submitted_at
 FROM feedback_submissions fs
 JOIN feedback_cycles c ON c.id = fs.cycle_id
-JOIN schools s ON s.id = fs.school_id
-LEFT JOIN children ch ON ch.id = fs.child_id`;
+JOIN schools s ON s.id = fs.school_id`;
 
 export async function listForUser(userId: string): Promise<HistoryRow[]> {
   const result = await pool.query<HistoryRow>(
@@ -60,16 +58,16 @@ export async function listAnswers(submissionId: string): Promise<HistoryAnswerRo
             (SELECT count(*)::int FROM feedback_attachments fa
              WHERE fa.submission_id = a.submission_id
                AND fa.question_id = a.question_id) AS photo_count
-     FROM feedback_answers a
-     JOIN questions q ON q.id = a.question_id
-     WHERE a.submission_id = $1
-     ORDER BY q.sort_order`,
+      FROM feedback_answers a
+      JOIN questions q ON q.id = a.question_id
+      WHERE a.submission_id = $1
+      ORDER BY q.sort_order`,
     [submissionId],
   );
   return result.rows;
 }
 
-// The two most recent cycle IDs in which the user (or their child) submitted.
+// The two most recent cycle IDs in which the user submitted.
 export type CompareSubmission = {
   submission_id: string;
   cycle_id: string;
@@ -77,20 +75,16 @@ export type CompareSubmission = {
   cycle_start: string;
 };
 
-export async function findLastTwoSubmissions(
-  userId: string,
-  childId: string | null,
-): Promise<CompareSubmission[]> {
+export async function findLastTwoSubmissions(userId: string): Promise<CompareSubmission[]> {
   const result = await pool.query<CompareSubmission>(
     `SELECT fs.id AS submission_id, fc.id AS cycle_id,
             fc.name AS cycle_name, to_char(fc.start_date,'YYYY-MM-DD') AS cycle_start
      FROM feedback_submissions fs
      JOIN feedback_cycles fc ON fc.id = fs.cycle_id
      WHERE fs.submitted_by = $1
-       AND ($2::uuid IS NULL OR fs.child_id = $2::uuid)
      ORDER BY fc.start_date DESC
      LIMIT 2`,
-    [userId, childId],
+    [userId],
   );
   return result.rows;
 }

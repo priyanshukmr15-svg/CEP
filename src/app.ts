@@ -30,7 +30,6 @@ const authLimiter = rateLimit({
   message: { status: 'error', message: 'Too many attempts. Please try again later.' },
 });
 app.use('/api/auth/login', authLimiter);
-app.use('/api/auth/register', authLimiter);
 app.use('/api/auth/register-student', authLimiter);
 app.use('/api/schools/register', authLimiter);
 

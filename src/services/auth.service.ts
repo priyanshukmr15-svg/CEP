@@ -6,7 +6,7 @@ import { isUniqueViolation } from '../utils/dbErrors.js';
 import * as userRepository from '../repositories/user.repository.js';
 import { pool } from '../config/db.js';
 import type { UserRow } from '../repositories/user.repository.js';
-import type { LoginInput, RegisterInput, RegisterStudentInput } from '../validators/auth.validators.js';
+import type { LoginInput, RegisterStudentInput } from '../validators/auth.validators.js';
 
 // What we are willing to send to the client (never the password hash)
 export function toPublicUser(user: UserRow) {
@@ -25,27 +25,6 @@ export function signAccessToken(user: UserRow): string {
     subject: user.id,
     expiresIn: env.JWT_ACCESS_EXPIRES_SECONDS,
   });
-}
-
-// Parent / generic registration (email OR phone).
-export async function register(input: RegisterInput) {
-  const passwordHash = await bcrypt.hash(input.password, 12);
-
-  try {
-    const user = await userRepository.createUser({
-      fullName: input.fullName,
-      email: input.email ?? null,
-      phone: input.phone ?? null,
-      passwordHash,
-      role: input.role,
-    });
-    return { user: toPublicUser(user), accessToken: signAccessToken(user) };
-  } catch (error) {
-    if (isUniqueViolation(error)) {
-      throw new AppError(409, 'An account with this email or phone already exists');
-    }
-    throw error;
-  }
 }
 
 /**

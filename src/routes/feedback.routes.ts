@@ -6,7 +6,7 @@ import { uploadFeedbackPhoto } from '../middlewares/uploadFeedbackPhoto.js';
 
 const router = Router();
 
-router.use(authenticate, authorize('student', 'parent'));
+router.use(authenticate, authorize('student'));
 
 router.get('/cycle', feedbackController.getCycle);
 router.get('/questions', feedbackController.getQuestions);

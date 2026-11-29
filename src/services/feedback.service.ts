@@ -8,15 +8,13 @@ import { AppError } from '../utils/AppError.js';
 import { isUniqueViolation } from '../utils/dbErrors.js';
 import type { SubmitFeedbackInput } from '../validators/feedback.validators.js';
 import { buildSchoolReport } from './scoring.service.js';
-import { SCORING } from '../config/scoring.js';
 
 type Submitter = { id: string; role: UserRole };
 type AnswerInput = SubmitFeedbackInput['answers'][number];
 
-function audienceFor(role: UserRole): 'student' | 'parent' {
+function audienceFor(role: UserRole): 'student' {
   if (role === 'student') return 'student';
-  if (role === 'parent') return 'parent';
-  throw new AppError(403, 'Only students and parents can give feedback');
+  throw new AppError(403, 'Only students can give feedback');
 }
 
 export async function getActiveCycle() {
@@ -41,31 +39,20 @@ export async function getQuestions(user: Submitter) {
   }));
 }
 
-async function resolveSchool(
-  user: Submitter,
-  audience: 'student' | 'parent',
-  childId: string | undefined,
-): Promise<{ schoolId: string; childId: string | null }> {
-  if (audience === 'student') {
-    if (childId) throw new AppError(400, 'Students must not send a childId');
-    const schoolId = await feedbackRepository.findApprovedStudentSchoolId(user.id);
-    if (!schoolId)
-      throw new AppError(403, 'Your student profile must be approved before you can give feedback');
-    return { schoolId, childId: null };
-  }
-  if (!childId) throw new AppError(400, 'childId is required for parent feedback');
-  const schoolId = await feedbackRepository.findApprovedChildSchoolId(user.id, childId);
-  if (!schoolId) throw new AppError(403, 'Child not found, or not approved yet');
-  return { schoolId, childId };
+async function resolveSchool(user: Submitter): Promise<{ schoolId: string }> {
+  const schoolId = await feedbackRepository.findApprovedStudentSchoolId(user.id);
+  if (!schoolId)
+    throw new AppError(403, 'Your student profile must be approved before you can give feedback');
+  return { schoolId };
 }
 
-// Returns the value the parent answered, mapped to a string for follow-up comparison.
-function parentValue(
+// Returns the value the parent question answered, mapped to a boolean for follow-up comparison.
+function parentQuestionValue(
   answeredValues: Map<string, AnswerInput>,
-  parentId: string,
+  parentQuestionId: string,
   showWhen: string,
 ): boolean {
-  const parent = answeredValues.get(parentId);
+  const parent = answeredValues.get(parentQuestionId);
   if (!parent) return false;
   if (parent.notApplicable) return showWhen === 'not_applicable';
   const v = parent.value;
@@ -112,7 +99,7 @@ export async function submit(user: Submitter, input: SubmitFeedbackInput) {
   const cycle = await feedbackRepository.findActiveCycle();
   if (!cycle) throw new AppError(404, 'There is no active feedback term right now');
 
-  const { schoolId, childId } = await resolveSchool(user, audience, input.childId);
+  const { schoolId } = await resolveSchool(user);
   const questions = await feedbackRepository.listQuestions(audience);
   const byId = new Map(questions.map((q) => [q.id, q] as const));
 
@@ -132,7 +119,7 @@ export async function submit(user: Submitter, input: SubmitFeedbackInput) {
 
     // Follow-up validation: only accept if condition is met.
     if (question.parent_question_id !== null) {
-      const conditionMet = parentValue(answeredInputs, question.parent_question_id, question.show_when ?? 'no');
+      const conditionMet = parentQuestionValue(answeredInputs, question.parent_question_id, question.show_when ?? 'no');
       if (!conditionMet) {
         throw new AppError(400, `Follow-up question "${question.category}" should not be answered because its condition is not met`);
       }
@@ -148,7 +135,7 @@ export async function submit(user: Submitter, input: SubmitFeedbackInput) {
     if (!q.is_required) continue;
     if (answered.has(q.id)) continue;
     if (q.parent_question_id !== null) {
-      const conditionMet = parentValue(answeredInputs, q.parent_question_id, q.show_when ?? 'no');
+      const conditionMet = parentQuestionValue(answeredInputs, q.parent_question_id, q.show_when ?? 'no');
       if (!conditionMet) continue; // follow-up condition not met, skip
     }
     missing.push(q.category);
@@ -178,7 +165,7 @@ export async function submit(user: Submitter, input: SubmitFeedbackInput) {
       schoolId,
       audience,
       submittedBy: user.id,
-      childId,
+      childId: null,
       answers: answerRows,
       attachments,
     });
@@ -237,16 +224,8 @@ export async function uploadAttachment(
 
 const MIN_RESPONSES = 5;
 
-export async function getSchoolSummary(user: Submitter, childId: string | undefined) {
-  const audience = audienceFor(user.role);
-
-  let schoolId: string | null;
-  if (audience === 'student') {
-    schoolId = await feedbackRepository.findApprovedStudentSchoolId(user.id);
-  } else {
-    if (!childId) throw new AppError(400, 'childId is required for parents');
-    schoolId = await feedbackRepository.findApprovedChildSchoolId(user.id, childId);
-  }
+export async function getSchoolSummary(user: Submitter) {
+  const schoolId = await feedbackRepository.findApprovedStudentSchoolId(user.id);
 
   if (!schoolId) {
     throw new AppError(403, 'Your profile must be approved before you can see the school summary');
