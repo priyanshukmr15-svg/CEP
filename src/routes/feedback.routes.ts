@@ -10,6 +10,7 @@ router.use(authenticate, authorize('student'));
 
 router.get('/cycle', feedbackController.getCycle);
 router.get('/questions', feedbackController.getQuestions);
+router.get('/form-evidence', feedbackController.formEvidence);
 router.get('/school-summary', feedbackController.schoolSummary);
 router.post('/', feedbackController.submit);
 router.post('/attachments', uploadFeedbackPhoto, feedbackController.uploadAttachment);

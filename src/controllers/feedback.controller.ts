@@ -15,6 +15,12 @@ export async function getQuestions(req: Request, res: Response) {
   res.json({ status: 'success', data: { questions } });
 }
 
+export async function formEvidence(req: Request, res: Response) {
+  const user = requireUser(req);
+  const evidence = await feedbackService.getFormEvidence(user);
+  res.json({ status: 'success', data: { evidence } });
+}
+
 export async function submit(req: Request, res: Response) {
   const user = requireUser(req);
   const input = submitFeedbackSchema.parse(req.body);

@@ -4,7 +4,7 @@ import { AppError } from '../utils/AppError.js';
 import { buildSchoolReport } from './scoring.service.js';
 
 // What anyone can see about a school: scores, public claims with their
-// verification status, and evidence links. No suggestions, no private data.
+// verification status, and evidence files. No suggestions, no private data.
 // Schools that are not approved yet do not have a public profile.
 export async function getPublicProfile(schoolId: string) {
   if (!(await profileRepository.isApproved(schoolId))) {
@@ -14,10 +14,11 @@ export async function getPublicProfile(schoolId: string) {
   const cycle = await feedbackRepository.findActiveCycle();
   if (!cycle) throw new AppError(404, 'There is no active feedback term right now');
 
-  const [report, facilities, evidence] = await Promise.all([
+  const [report, facilities, evidence, evidenceFiles] = await Promise.all([
     buildSchoolReport(schoolId, cycle),
     profileRepository.listPublicFacilities(schoolId),
     profileRepository.listPublicEvidence(schoolId),
+    profileRepository.listPublicEvidenceFiles(schoolId),
   ]);
 
   const claimByCategory = new Map(report.claims.map((c) => [c.category, c] as const));
@@ -44,6 +45,14 @@ export async function getPublicProfile(schoolId: string) {
         evidence: evidence
           .filter((e) => e.facility_id === f.id)
           .map((e) => ({ type: e.file_type, url: e.url, name: e.original_name })),
+        evidenceFiles: evidenceFiles
+          .filter((e) => e.claim_id === f.id)
+          .map((e) => ({
+            id: e.id,
+            name: e.original_name,
+            mimeType: e.mime_type,
+            sizeBytes: e.size_bytes,
+          })),
       };
     }),
   };

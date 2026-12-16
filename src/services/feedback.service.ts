@@ -1,7 +1,9 @@
 import path from 'path';
 import fs from 'fs';
+import * as facilityRepository from '../repositories/facility.repository.js';
 import * as feedbackRepository from '../repositories/feedback.repository.js';
 import * as termRepository from '../repositories/term.repository.js';
+import type { FacilityEvidenceFileRow } from '../repositories/facility.repository.js';
 import type { QuestionRow } from '../repositories/feedback.repository.js';
 import type { UserRole } from '../repositories/user.repository.js';
 import { AppError } from '../utils/AppError.js';
@@ -28,6 +30,7 @@ export async function getQuestions(user: Submitter) {
   return questions.map((q) => ({
     id:                 q.id,
     category:           q.category,
+    facilityCategory:   q.facility_category,
     text:               q.question_text,
     type:               q.answer_type,
     required:           q.is_required,
@@ -37,6 +40,49 @@ export async function getQuestions(user: Submitter) {
       ? { parentQuestionId: q.parent_question_id, showWhen: q.show_when ?? 'no' }
       : null,
   }));
+}
+
+export async function getFormEvidence(user: Submitter) {
+  audienceFor(user.role);
+  const { schoolId } = await resolveSchool(user);
+
+  const [facilities, allFiles] = await Promise.all([
+    facilityRepository.listPublicCategoryFacilities(schoolId),
+    facilityRepository.listEvidenceFilesForSchool(schoolId),
+  ]);
+
+  const filesByClaim = new Map<string, FacilityEvidenceFileRow[]>();
+  for (const file of allFiles) {
+    const list = filesByClaim.get(file.claim_id);
+    if (list) list.push(file);
+    else filesByClaim.set(file.claim_id, [file]);
+  }
+
+  const evidence: Record<
+    string,
+    {
+      status: string;
+      description: string | null;
+      evidenceFiles: { id: string; name: string; mimeType: string; sizeBytes: number }[];
+    }
+  > = {};
+
+  for (const f of facilities) {
+    if (!f.category) continue;
+    const files = filesByClaim.get(f.id) ?? [];
+    evidence[f.category] = {
+      status: f.status,
+      description: f.description,
+      evidenceFiles: files.map((e) => ({
+        id: e.id,
+        name: e.original_name,
+        mimeType: e.mime_type,
+        sizeBytes: e.size_bytes,
+      })),
+    };
+  }
+
+  return evidence;
 }
 
 async function resolveSchool(user: Submitter): Promise<{ schoolId: string }> {

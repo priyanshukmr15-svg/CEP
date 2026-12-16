@@ -2,7 +2,8 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
 import { AppError } from '../utils/AppError.js';
-import { isUniqueViolation } from '../utils/dbErrors.js';
+import { getConstraint, isUniqueViolation } from '../utils/dbErrors.js';
+import * as studentRepository from '../repositories/student.repository.js';
 import * as userRepository from '../repositories/user.repository.js';
 import { pool } from '../config/db.js';
 import type { UserRow } from '../repositories/user.repository.js';
@@ -32,6 +33,8 @@ export function signAccessToken(user: UserRow): string {
  * row in a single transaction. Email is mandatory for students.
  */
 export async function registerStudent(input: RegisterStudentInput) {
+  const email = input.email.trim().toLowerCase();
+  const phone = input.phone?.trim() || null;
   const passwordHash = await bcrypt.hash(input.password, 12);
   const client = await pool.connect();
 
@@ -39,44 +42,36 @@ export async function registerStudent(input: RegisterStudentInput) {
     await client.query('BEGIN');
 
     // 1. Create the user row.
-    const userResult = await client.query<UserRow>(
-      `INSERT INTO users (full_name, email, password_hash, role)
-       VALUES ($1, $2, $3, 'student')
-       RETURNING *`,
-      [input.fullName, input.email, passwordHash],
+    const user = await userRepository.createUser(
+      {
+        fullName: input.fullName.trim(),
+        email,
+        phone,
+        passwordHash,
+        role: 'student',
+      },
+      client,
     );
-    const user = userResult.rows[0];
-    if (!user) throw new Error('User insert returned no row');
 
     // 2. Create the student profile – only if the school is approved and offers this class.
-    const profileResult = await client.query(
-      `INSERT INTO student_profiles
-         (user_id, school_id, class_level, section, academic_year,
-          date_of_birth, student_id_number, guardian_name, photo_url, id_card_url)
-       SELECT $1::uuid, s.id, $3::smallint, $4::text, $5::text,
-              $6::date, $7::text, $8::text, $9::text, $10::text
-       FROM schools s
-       WHERE s.id = $2::uuid
-         AND s.approval_status = 'approved'
-         AND $3::smallint BETWEEN s.class_from AND s.class_to
-       RETURNING user_id`,
-      [
-        user.id,
-        input.schoolId,
-        input.classLevel,
-        input.section,
-        input.academicYear,
-        input.dateOfBirth,
-        input.studentIdNumber,
-        input.guardianName,
-        input.photoUrl ?? null,
-        input.idCardUrl ?? null,
-      ],
+    const profile = await studentRepository.createProfile(
+      {
+        userId: user.id,
+        schoolId: input.schoolId,
+        classLevel: input.classLevel,
+        section: input.section,
+        academicYear: input.academicYear,
+        dateOfBirth: input.dateOfBirth,
+        studentIdNumber: input.studentIdNumber,
+        guardianName: input.guardianName,
+        photoUrl: input.photoUrl ?? null,
+        idCardUrl: input.idCardUrl ?? null,
+      },
+      client,
     );
 
-    if (profileResult.rowCount === 0) {
+    if (!profile) {
       // School doesn't exist, isn't approved, or doesn't offer this class.
-      await client.query('ROLLBACK');
       throw new AppError(
         400,
         'School not found or not yet registered. Your school must be approved before you can sign up.',
@@ -88,7 +83,15 @@ export async function registerStudent(input: RegisterStudentInput) {
   } catch (error) {
     await client.query('ROLLBACK');
     if (isUniqueViolation(error)) {
-      throw new AppError(409, 'An account with this email already exists');
+      const constraint = getConstraint(error);
+      if (constraint === 'users_email_key') {
+        throw new AppError(409, 'This email is already registered');
+      }
+      if (constraint === 'users_phone_key') {
+        throw new AppError(409, 'This phone number is already registered');
+      }
+      console.error('[auth] unexpected unique violation constraint:', constraint);
+      throw new AppError(409, 'Could not create the account');
     }
     throw error;
   } finally {

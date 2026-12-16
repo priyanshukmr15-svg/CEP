@@ -1,3 +1,4 @@
+import type { PoolClient } from 'pg';
 import { pool } from '../config/db.js';
 
 export type StudentProfileRow = {
@@ -42,8 +43,10 @@ export type StudentFileUrls = {
  */
 export async function createProfile(
   input: NewStudentProfile,
+  client?: PoolClient,
 ): Promise<StudentProfileRow | null> {
-  const result = await pool.query<StudentProfileRow>(
+  const db = client ?? pool;
+  const result = await db.query<StudentProfileRow>(
     `INSERT INTO student_profiles
        (user_id, school_id, class_level, section, academic_year,
         date_of_birth, student_id_number, guardian_name, photo_url, id_card_url)

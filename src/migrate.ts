@@ -291,6 +291,28 @@ const migrations: { name: string; sql: string }[] = [
         WHERE answer IS NULL AND trigger = 'score_drop' AND cycle_id IS NOT NULL;
     `,
   },
+  {
+    name: '033_facility_evidence_files',
+    sql: `
+      CREATE TABLE IF NOT EXISTS facility_evidence_files (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        claim_id UUID NOT NULL REFERENCES school_facilities(id) ON DELETE CASCADE,
+        school_id UUID NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+        original_name TEXT NOT NULL,
+        stored_name TEXT NOT NULL,
+        mime_type TEXT NOT NULL,
+        size_bytes INT NOT NULL,
+        uploaded_by UUID NOT NULL REFERENCES users(id),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_facility_evidence_files_claim
+        ON facility_evidence_files (claim_id);
+
+      CREATE INDEX IF NOT EXISTS idx_facility_evidence_files_school
+        ON facility_evidence_files (school_id);
+    `,
+  },
 ];
 
 async function run() {

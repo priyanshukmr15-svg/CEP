@@ -10,6 +10,13 @@ export const registerStudentSchema = z.object({
   // Account
   fullName:        z.string().trim().min(2).max(100),
   email:           z.string().trim().toLowerCase().email(),
+  phone:           z
+    .union([z.string(), z.null()])
+    .optional()
+    .transform((v) => {
+      const trimmed = v?.trim();
+      return trimmed ? trimmed : null;
+    }),
   password:        z.string().min(8).max(72),
   // School & academic
   schoolId:        z.string().uuid(),

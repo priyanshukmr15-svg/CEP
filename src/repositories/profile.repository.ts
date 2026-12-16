@@ -13,6 +13,13 @@ export type PublicEvidence = {
   url: string;
   original_name: string | null;
 };
+export type PublicEvidenceFile = {
+  id: string;
+  claim_id: string;
+  original_name: string;
+  mime_type: string;
+  size_bytes: number;
+};
 
 export async function isApproved(schoolId: string): Promise<boolean> {
   const result = await pool.query(
@@ -39,6 +46,18 @@ export async function listPublicEvidence(schoolId: string): Promise<PublicEviden
     `SELECT f.id AS facility_id, e.file_type, e.storage_key AS url, e.original_name
      FROM evidence_files e
      JOIN school_facilities f ON f.id = e.facility_id
+     WHERE e.school_id = $1 AND f.is_public = true
+     ORDER BY e.created_at`,
+    [schoolId],
+  );
+  return result.rows;
+}
+
+export async function listPublicEvidenceFiles(schoolId: string): Promise<PublicEvidenceFile[]> {
+  const result = await pool.query<PublicEvidenceFile>(
+    `SELECT e.id, e.claim_id, e.original_name, e.mime_type, e.size_bytes
+     FROM facility_evidence_files e
+     JOIN school_facilities f ON f.id = e.claim_id
      WHERE e.school_id = $1 AND f.is_public = true
      ORDER BY e.created_at`,
     [schoolId],

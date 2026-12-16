@@ -3,6 +3,7 @@ import { pool } from '../config/db.js';
 export type QuestionRow = {
   id: string;
   category: string;
+  facility_category: string | null;
   question_text: string;
   answer_type: string;
   is_required: boolean;
@@ -50,7 +51,7 @@ export async function findCycleById(id: string) {
 
 export async function listQuestions(audience: string): Promise<QuestionRow[]> {
   const result = await pool.query<QuestionRow>(
-    `SELECT id, category, question_text, answer_type, is_required, sort_order,
+    `SELECT id, category, facility_category, question_text, answer_type, is_required, sort_order,
             allow_not_applicable, allows_photo, parent_question_id, show_when
      FROM questions
      WHERE audience = $1 AND is_active = true
